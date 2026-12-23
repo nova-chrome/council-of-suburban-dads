@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicSession } from "../session";
+import { councilPollDelay, terminal } from "../polling";
 
-export const terminal = new Set(["revealed", "cancelled", "expired", "failed"]);
+export { terminal };
 
 async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
@@ -94,8 +95,9 @@ export function useCouncil() {
       clearTimeout(pollTimer);
       if (!disposed) pollTimer = setTimeout(() => void poll(), delay);
     }
+    const visible = () => document.visibilityState === "visible";
     async function poll() {
-      if (disposed) return;
+      if (disposed || !visible()) return;
       const saved = current.current;
       if (!saved || busyRef.current) {
         schedule(700);
@@ -122,15 +124,8 @@ export function useCouncil() {
           );
       }
       const latest = current.current;
-      if (
-        latest &&
-        terminal.has(latest.status) &&
-        latest.workflow.evaluation?.status !== "awaiting-reaction" &&
-        ((latest.workflow.archivedEvents ?? 0) >= 3 ||
-          latest.status !== "revealed")
-      )
-        return;
-      schedule(latest && terminal.has(latest.status) ? 2500 : 900);
+      const delay = councilPollDelay(latest, Date.now(), visible());
+      if (delay !== null) schedule(delay);
     }
     schedulePoll.current = schedule;
     async function restore() {
@@ -161,8 +156,12 @@ export function useCouncil() {
     }
     setNow(Date.now());
     const ticker = setInterval(() => setNow(Date.now()), 250);
-    const resume = () => schedule(100);
+    const resume = () => {
+      if (!visible()) clearTimeout(pollTimer);
+      else schedule(100);
+    };
     window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
     void restore();
     return () => {
       disposed = true;
@@ -170,6 +169,7 @@ export function useCouncil() {
       clearTimeout(pollTimer);
       clearInterval(ticker);
       window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
   }, [accept]);
 

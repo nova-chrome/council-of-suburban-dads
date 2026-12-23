@@ -264,6 +264,11 @@ export class CouncilStore {
     };
   }
 
+  readSession(id: string) {
+    // Inspect the public state and outbox from the same loaded meeting snapshot.
+    return { session: this.publicSession(id), hasPendingEvents: this.pendingEvents(id).length > 0 };
+  }
+
   pendingEvents(requestId?: string): OutboxRow[] {
     return this.db.prepare("SELECT id, name, payload FROM outbox WHERE delivered_at IS NULL AND (? IS NULL OR json_extract(payload, '$.requestId') = ?) ORDER BY rowid LIMIT 25").all(requestId ?? null, requestId ?? null) as OutboxRow[];
   }

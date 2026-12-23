@@ -105,6 +105,14 @@ Meeting URLs are unguessable UUID capability links: anyone you share a meeting l
 
 ## Verification
 
+### Blob read budget
+
+Normal meeting GETs inspect the public state and pending outbox in one Blob snapshot read. Pending events still trigger delivery recovery; expiry discovered during a read is still persisted. Reads remain uncached so concurrent workflow writes are visible.
+
+The browser polls active work every 1.5 seconds, waits ten seconds between checks while a human has not asked why, and checks pending scores or clerk receipts every five seconds. Hidden tabs pause polling and refresh when visible again. Cancelled, expired, and failed meetings stop after a bounded clerk window, even if their experiment remains `awaiting-reaction`. Revealed meetings also have a polling deadline if the score run stops.
+
+Use local SQLite and the Inngest Dev Server for repeated smoke tests. Check `/api/health` for `storage: "sqlite"` and `cloud: false` first; a local server with a Blob token can use the remote store. `pnpm check` uses a mocked Blob backend to verify the one-read path without spending quota. Production smoke tests create real meetings and consume operations. Deleting old snapshots does not restore used operation quota.
+
 ```sh
 pnpm check
 pnpm smoke:frontend

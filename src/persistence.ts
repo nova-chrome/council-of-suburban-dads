@@ -29,7 +29,7 @@ export function createStore(): AsyncCouncilStore {
           const memory = new CouncilStore(":memory:");
           try {
             if (response.ok) memory.restore(await response.json() as Snapshot);
-            const before = property === "publicSession" ? JSON.stringify(memory.snapshot(id)) : undefined;
+            const before = property === "publicSession" || property === "readSession" ? JSON.stringify(memory.snapshot(id)) : undefined;
             const result = Reflect.apply(memory[property], memory, args);
             if (reads.has(property)) return result;
             if (before !== undefined && before === JSON.stringify(memory.snapshot(id))) return result;

@@ -82,9 +82,12 @@ async function handle(request: NextRequest, context: Context) {
 
     if (request.method === "GET") {
       if (!id || action) return json({ error: "Meeting not found." }, 404);
-      await store.get(id);
-      await deliverOutbox(id);
-      return json(await store.publicSession(id));
+      const current = await store.readSession(id);
+      if (current.hasPendingEvents) {
+        await deliverOutbox(id);
+        return json(await store.publicSession(id));
+      }
+      return json(current.session);
     }
 
     const body = await readBody(request);
