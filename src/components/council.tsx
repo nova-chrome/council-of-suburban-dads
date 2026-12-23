@@ -1,31 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import type { PublicSession } from "../session";
+import { useEffect, useState } from "react";
+import AlleyScene from "./alley-scene";
 import { terminal, useCouncil } from "./use-council";
 
 const dads = [
-  {
-    id: "hank",
-    name: "Hank",
-    title: "The practical one",
-    note: "Propane & proper puns",
-    idle: "A good joke needs a solid foundation. And proper maintenance.",
-  },
-  {
-    id: "dale",
-    name: "Dale",
-    title: "The suspicious one",
-    note: "Question everything",
-    idle: "Already questioning who assigned this topic. And why.",
-  },
-  {
-    id: "bill",
-    name: "Bill",
-    title: "The sentimental one",
-    note: "Glad to be here",
-    idle: "Just happy somebody invited him to something.",
-  },
+  { id: "hank", name: "Hank" },
+  { id: "dale", name: "Dale" },
+  { id: "bill", name: "Bill" },
 ] as const;
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: "numeric",
@@ -45,76 +27,20 @@ const statusText = {
   failed: "The meeting hit a problem",
 };
 
-function DadSeat({
-  dad,
-  session,
-}: {
-  dad: (typeof dads)[number];
-  session: PublicSession | null;
-}) {
-  const candidate = session?.candidates.find((item) => item.dadId === dad.id);
-  const winner = session?.winner === dad.id;
-  const ended = session && terminal.has(session.status);
-  const status = winner
-    ? "Bobby’s pick"
-    : candidate
-      ? "Joke submitted"
-      : ended
-        ? "Meeting adjourned"
-        : session
-          ? "Preparing a joke"
-          : "Ready for the council";
-  return (
-    <article
-      className={`dad-seat${winner ? " is-winner" : ""}`}
-      aria-labelledby={`name-${dad.id}`}
-    >
-      <div className={`portrait portrait-${dad.id}`} aria-hidden="true">
-        <span>{dad.name.charAt(0)}</span>
-        <span className="nameplate-note">{dad.note}</span>
-      </div>
-      <div className="seat-body">
-        <div className="seat-identity">
-          <h3 id={`name-${dad.id}`}>{dad.name}</h3>
-          {winner && <span className="winner-label">Winner</span>}
-        </div>
-        <p className="dad-title">{dad.title}</p>
-        <p className={`seat-copy${candidate ? "" : " is-empty"}`}>
-          {candidate ? candidate.setup : dad.idle}
-          {candidate?.punchline && (
-            <span className="candidate-punchline">{candidate.punchline}</span>
-          )}
-        </p>
-        <p className="seat-status">
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {candidate ? (
-              <path d="m4 8 3 3 5-6" />
-            ) : (
-              <>
-                <circle cx="8" cy="8" r="5.5" />
-                <path d="M8 5v3l2 1" />
-              </>
-            )}
-          </svg>
-          {status}
-        </p>
-      </div>
-    </article>
-  );
-}
-
 export default function Council() {
   const { session, busy, error, now, mutate } = useCouncil();
   const [topic, setTopic] = useState("lawnmowers");
   const [vip, setVip] = useState(false);
+  useEffect(() => {
+    if (
+      session?.topic &&
+      ["lawnmowers", "grilling", "thermostats"].includes(session.topic)
+    )
+      setTopic(session.topic);
+  }, [session?.id, session?.topic]);
+  useEffect(() => {
+    if (session) setVip(session.workflow.tier === "vip");
+  }, [session?.id, session?.workflow.tier]);
   const active = Boolean(session && !terminal.has(session.status));
   const pendingCue = Boolean(
     session?.status === "awaiting_cue" && session.cuedAt,
@@ -127,7 +53,16 @@ export default function Council() {
   const countdown = session?.revealAt
     ? Math.max(0, Math.ceil((session.revealAt - now) / 1000))
     : 3;
+  function showScene() {
+    document.getElementById("council-heading")?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
   function action(name: string, data: Record<string, unknown> = {}) {
+    if (name === "cue") showScene();
     if (session) void mutate(`/api/sessions/${session.id}/${name}`, data);
   }
   const nextSteps = {
@@ -248,7 +183,7 @@ export default function Council() {
       "A cancellable, durable dramatic pause.",
       Boolean(
         session &&
-        ["countdown", "revealed", "cancelled"].includes(session.status),
+          ["countdown", "revealed", "cancelled"].includes(session.status),
       ),
     ],
     [
@@ -286,6 +221,20 @@ export default function Council() {
     ],
   ];
 
+  const act = !session
+    ? "THE COLD OPEN"
+    : session.status === "queued"
+      ? "01 / SET THE AGENDA"
+      : ["gathering", "judging"].includes(session.status)
+        ? "02 / COUNCIL BUSINESS"
+        : session.status === "awaiting_cue"
+          ? "03 / YOUR LINE"
+          : session.status === "countdown"
+            ? "04 / COMIC TIMING"
+            : session.status === "revealed"
+              ? "05 / HOLD FOR GROANS"
+              : "END SCENE";
+
   return (
     <>
       <a className="skip-link" href="#main">
@@ -301,303 +250,362 @@ export default function Council() {
               aria-hidden="true"
             >
               <path
-                d="M8 29h25M13 28V16l8-5 8 5v12M10 15l11-7 11 7M18 28v-8h7v8"
+                d="M5 31h30M8 31V16l6-5 6 5 6-5 6 5v15M8 23h24m-18-9v17m12-17v17"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
-              <path
-                d="M7 23v6M33 23v6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
             </svg>
-            The alley council
+            <span>
+              Council of
+              <br />
+              Suburban Dads<span className="wordmark-period">.</span>
+            </span>
           </a>
-          <span className="edition">12 primitives. One dad joke.</span>
+          <span className="header-note">
+            A very local government.
+            <br />A very questionable purpose.
+          </span>
+          <span className="edition">
+            <span>POWERED BY INNGEST</span>12 primitives. One dad joke.
+          </span>
         </header>
-
         <main id="main">
           <section className="intro" aria-labelledby="page-title">
             <div className="intro-copy">
+              <span className="eyebrow">A PLAYABLE BACKYARD SITCOM</span>
               <h1 id="page-title">
-                A very serious meeting.
-                <br />A very unserious joke.
+                Big opinions. <em>Terrible punchlines.</em>
               </h1>
-              <p>
-                Hank, Dale, and Bill bring the jokes.
-                <br />
-                Bobby decides who gets the floor.
-              </p>
             </div>
-            <form
-              className="topic-form"
-              id="topic-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!active)
-                  void mutate("/api/sessions", {
-                    requestId: crypto.randomUUID(),
-                    topic,
-                    tier: vip ? "vip" : "regular",
-                  });
-              }}
-            >
-              <label htmlFor="topic">Bring a topic to the alley</label>
-              <div className="topic-control">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M4 16h15l-2-6H7l-3 6Zm3-6L5 5H2m7 3h6m-8 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <select
-                  id="topic"
-                  name="topic"
-                  value={topic}
-                  onChange={(event) => setTopic(event.target.value)}
-                  aria-describedby="demo-note"
-                >
-                  <option value="lawnmowers">Lawnmowers</option>
-                  <option value="grilling">Grilling</option>
-                  <option value="thermostats">Thermostats</option>
-                </select>
-              </div>
-              <label className="priority-option">
-                <input
-                  type="checkbox"
-                  id="vip"
-                  checked={vip}
-                  onChange={(event) => setVip(event.target.checked)}
-                />{" "}
-                Bring the good folding chair <span>VIP queue priority</span>
-              </label>
-              <button
-                className="button button-primary"
-                id="start-button"
-                type="submit"
-                disabled={busy || active}
-              >
-                {busy && !session
-                  ? "Summoning the dads…"
-                  : active
-                    ? "Council in session"
-                    : session
-                      ? "Convene another council"
-                      : "Convene the council"}
-              </button>
-              <button
-                className="button button-primary"
-                id="top-cue-button"
-                type="button"
-                hidden={session?.status !== "awaiting_cue"}
-                disabled={busy || pendingCue}
-                onClick={() => action("cue")}
-              >
-                {pendingCue
-                  ? "Preparing the punchline…"
-                  : `Ask ${winnerName} why`}
-              </button>
-              <p
-                className="field-note"
-                id="next-step"
-                role="status"
-                aria-live="polite"
-              >
-                {nextStep}
-              </p>
-              <button
-                className="button button-secondary"
-                id="revise-button"
-                type="button"
-                hidden={session?.status !== "queued"}
-                disabled={busy}
-                onClick={() => action("topic", { topic })}
-              >
-                Revise the agenda
-              </button>
-              <button
-                className="button button-secondary"
-                id="retry-button"
-                type="button"
-                hidden={!canRetry}
-                disabled={busy}
-                onClick={() => action("retry")}
-              >
-                Resume saved meeting
-              </button>
-              <p className="field-note" id="demo-note">
-                Three seconds to change the agenda. Scripted jokes, real
-                workflows.
-              </p>
-            </form>
+            <p className="intro-note">
+              Three dads. One unqualified judge.
+              <br />
+              And you, enabling the whole thing.
+            </p>
           </section>
-
+          <section className="theater" aria-labelledby="council-heading">
+            <div className="theater-topline">
+              <h2 id="council-heading">{act}</h2>
+              <span className="meeting-state" id="meeting-state">
+                {session
+                  ? statusText[session.status]
+                  : "Nothing on the agenda. As usual."}
+              </span>
+            </div>
+            <AlleyScene
+              session={session}
+              topic={topic}
+              setTopic={setTopic}
+              vip={vip}
+              setVip={setVip}
+              countdown={countdown}
+              chairLocked={busy || active}
+              locked={busy || (active && session?.status !== "queued")}
+            />
+            <div className="scene-toolbar">
+              <span className="scene-direction">
+                {session?.status === "awaiting_cue"
+                  ? "THAT’S YOUR CUE →"
+                  : session?.status === "countdown"
+                    ? "THE PAUSE IS PART OF THE JOKE."
+                    : session?.status === "revealed"
+                      ? "YOU’VE BEEN A VERY PATIENT AUDIENCE."
+                      : active
+                        ? "COUNCIL BUSINESS. PLEASE STAND BY."
+                        : "YOUR NEXT MOVE"}
+              </span>
+              <div className="scene-toolbar-actions">
+                <button
+                  className="scene-action scene-action-cue"
+                  id="top-cue-button"
+                  type="button"
+                  hidden={session?.status !== "awaiting_cue"}
+                  disabled={busy || pendingCue}
+                  onClick={() => action("cue")}
+                >
+                  {pendingCue
+                    ? "Preparing the punchline…"
+                    : `Ask ${winnerName} why`}
+                </button>
+                <button
+                  className="scene-action"
+                  type="button"
+                  hidden={!active}
+                  disabled={busy}
+                  onClick={() => action("cancel")}
+                >
+                  {session?.status === "countdown" ||
+                  session?.status === "awaiting_cue"
+                    ? "Please don’t"
+                    : "Adjourn"}
+                </button>
+                <a
+                  className="scene-action scene-action-cue"
+                  href="#reactions"
+                  hidden={session?.status !== "revealed"}
+                >
+                  Rate the damage ↓
+                </a>
+                <a className="scene-action" href="#controls" hidden={active}>
+                  {session?.status === "revealed"
+                    ? "Another episode ↓"
+                    : session
+                      ? "Call another meeting ↓"
+                      : "Set the agenda ↓"}
+                </a>
+              </div>
+            </div>
+            <div className="theater-bottomline">
+              <span>EST. SOMETIME AFTER THE GAME</span>
+              <span>NO LAUGH TRACK. YOU’RE ON YOUR OWN.</span>
+            </div>
+          </section>
           <p className="error-message" id="error" role="alert" hidden={!error}>
             {error}
           </p>
+          <div className="episode-controls" id="controls">
+            <div className="agenda">
+              <span className="eyebrow">01 / CALL THE MEETING</span>
+              <form
+                className="topic-form"
+                id="topic-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!active) {
+                    showScene();
+                    void mutate("/api/sessions", {
+                      requestId: crypto.randomUUID(),
+                      topic,
+                      tier: vip ? "vip" : "regular",
+                    });
+                  }
+                }}
+              >
+                <label htmlFor="topic">What’s on the agenda?</label>
+                <div className="topic-control">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M4 16h15l-2-6H7l-3 6Zm3-6L5 5H2m7 3h6m-8 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <select
+                    id="topic"
+                    name="topic"
+                    disabled={busy || (active && session?.status !== "queued")}
+                    value={topic}
+                    onChange={(event) => setTopic(event.target.value)}
+                    aria-describedby="demo-note"
+                  >
+                    <option value="lawnmowers">Lawnmowers</option>
+                    <option value="grilling">Grilling</option>
+                    <option value="thermostats">Thermostats</option>
+                  </select>
+                </div>
+                <label className="priority-option">
+                  <input
+                    type="checkbox"
+                    id="vip"
+                    disabled={busy || active}
+                    checked={vip}
+                    onChange={(event) => setVip(event.target.checked)}
+                  />{" "}
+                  Bring the good folding chair <span>VIP priority</span>
+                </label>
+                <button
+                  className="button button-primary"
+                  id="start-button"
+                  type="submit"
+                  disabled={busy || active}
+                >
+                  {busy && !session
+                    ? "Summoning the dads…"
+                    : active
+                      ? "Council in session"
+                      : session
+                        ? "Convene another council"
+                        : "Convene the council"}
+                </button>
 
-          <section className="meeting" aria-labelledby="council-heading">
-            <div className="section-heading">
-              <h2 id="council-heading">The usual suspects</h2>
-              <span className="meeting-state" id="meeting-state">
-                {session ? statusText[session.status] : "Waiting by the fence"}
-              </span>
+                <p
+                  className="field-note"
+                  id="next-step"
+                  role="status"
+                  aria-live="polite"
+                >
+                  {nextStep}
+                </p>
+                <button
+                  className="button button-secondary"
+                  id="revise-button"
+                  type="button"
+                  hidden={session?.status !== "queued"}
+                  disabled={busy}
+                  onClick={() => action("topic", { topic })}
+                >
+                  Revise the agenda
+                </button>
+                <button
+                  className="button button-secondary"
+                  id="retry-button"
+                  type="button"
+                  hidden={!canRetry}
+                  disabled={busy}
+                  onClick={() => action("retry")}
+                >
+                  Resume saved meeting
+                </button>
+                <p className="field-note" id="demo-note">
+                  Scripted jokes. Real workflows. Unnecessary paperwork.
+                </p>
+              </form>
             </div>
-            <div className="council-layout">
-              <div className="dad-seats" id="dad-seats">
-                {dads.map((dad) => (
-                  <DadSeat key={dad.id} dad={dad} session={session} />
-                ))}
-              </div>
-              <aside className="judge-seat" aria-labelledby="judge-name">
-                <div className="judge-intro">
-                  <div className="portrait portrait-bobby" aria-hidden="true">
-                    B
-                  </div>
-                  <div>
-                    <span className="role-label">The final authority</span>
-                    <h3 id="judge-name">Bobby</h3>
-                    <p>Unqualified. Unbothered.</p>
+            <div className="episode-story">
+              <section
+                className="delivery"
+                id="delivery"
+                aria-labelledby="delivery-heading"
+              >
+                <div className="delivery-content">
+                  <span className="role-label" id="delivery-label">
+                    {session
+                      ? delivery.label
+                      : "Your part in this very important meeting"}
+                  </span>
+                  <h2 id="delivery-heading">
+                    {session
+                      ? delivery.heading
+                      : "Pull up a chair. Lower your expectations."}
+                  </h2>
+                  <p
+                    className="punchline"
+                    id="punchline"
+                    hidden={session?.status !== "revealed"}
+                  >
+                    {session?.punchline}
+                  </p>
+                  <p className="delivery-note" id="delivery-note">
+                    {session
+                      ? delivery.note
+                      : "Pick an object in the alley to set the agenda, then convene the council. Bobby will decide whose joke you get to hear."}
+                  </p>
+                  <p
+                    id="announcement"
+                    className="sr-only"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {session?.status === "revealed"
+                      ? `${winnerName}: ${session.punchline}`
+                      : session
+                        ? statusText[session.status]
+                        : ""}
+                  </p>
+                </div>
+                <div
+                  className="delivery-actions"
+                  id="delivery-actions"
+                  hidden={!active}
+                >
+                  <button
+                    className="button button-primary"
+                    id="cue-button"
+                    type="button"
+                    hidden={session?.status !== "awaiting_cue"}
+                    disabled={busy || pendingCue}
+                    onClick={() => action("cue")}
+                  >
+                    {pendingCue
+                      ? `Giving ${winnerName} the floor…`
+                      : `I don't know, ${winnerName}. Why?`}
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    id="cancel-button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => action("cancel")}
+                  >
+                    {session &&
+                    ["queued", "gathering", "judging"].includes(session.status)
+                      ? "Adjourn the meeting"
+                      : "Please don't"}
+                  </button>
+                  <div
+                    className="countdown"
+                    id="countdown"
+                    role="timer"
+                    aria-label="Seconds until the punchline"
+                    hidden={session?.status !== "countdown"}
+                  >
+                    {countdown || "…"}
                   </div>
                 </div>
-                <div className="judge-rule" aria-hidden="true"></div>
-                <svg
-                  className="quote-mark"
-                  viewBox="0 0 32 24"
-                  fill="currentColor"
-                  aria-hidden="true"
+                <fieldset
+                  className="reactions"
+                  id="reactions"
+                  hidden={session?.status !== "revealed"}
                 >
-                  <path d="M0 24V13C0 5 4 1 12 0v5c-4 1-6 3-6 6h6v13H0Zm19 0V13c0-8 4-12 12-13v5c-4 1-6 3-6 6h6v13H19Z" />
-                </svg>
-                <p className="verdict" id="verdict">
-                  {verdict}
-                </p>
-                <p className="judge-note" id="judge-note">
-                  {judgeNote}
-                </p>
+                  <legend>Did Bobby pick the right joke?</legend>
+                  <div className="reaction-options">
+                    <button
+                      className="button button-reaction"
+                      type="button"
+                      data-rating="1"
+                      aria-pressed={session?.rating === 1}
+                      disabled={busy || session?.rating !== null}
+                      onClick={() => action("rating", { rating: 1 })}
+                    >
+                      Nothing
+                    </button>
+                    <button
+                      className="button button-reaction"
+                      type="button"
+                      data-rating="3"
+                      aria-pressed={session?.rating === 3}
+                      disabled={busy || session?.rating !== null}
+                      onClick={() => action("rating", { rating: 3 })}
+                    >
+                      Audible groan
+                    </button>
+                    <button
+                      className="button button-reaction"
+                      type="button"
+                      data-rating="5"
+                      aria-pressed={session?.rating === 5}
+                      disabled={busy || session?.rating !== null}
+                      onClick={() => action("rating", { rating: 5 })}
+                    >
+                      I'm telling someone
+                    </button>
+                  </div>
+                  <p className="field-note" id="rating-note">
+                    {ratingNote}
+                  </p>
+                </fieldset>
+              </section>
+
+              <aside className="bobby-verdict" aria-labelledby="verdict-title">
+                <span className="verdict-badge" aria-hidden="true">
+                  B.
+                </span>
+                <div>
+                  <h3 id="verdict-title">BOBBY’S RULING</h3>
+                  <p id="verdict" className="verdict">
+                    {verdict}
+                  </p>
+                  <p className="judge-note" id="judge-note">
+                    {judgeNote}
+                  </p>
+                </div>
               </aside>
             </div>
-          </section>
-
-          <section
-            className="delivery"
-            id="delivery"
-            aria-labelledby="delivery-heading"
-            hidden={!session}
-          >
-            <div className="delivery-content">
-              <span className="role-label" id="delivery-label">
-                {delivery.label}
-              </span>
-              <h2 id="delivery-heading">{delivery.heading}</h2>
-              <p
-                className="punchline"
-                id="punchline"
-                hidden={session?.status !== "revealed"}
-              >
-                {session?.punchline}
-              </p>
-              <p className="delivery-note" id="delivery-note">
-                {delivery.note}
-              </p>
-              <p
-                id="announcement"
-                className="sr-only"
-                role="status"
-                aria-live="polite"
-              >
-                {session ? statusText[session.status] : ""}
-              </p>
-            </div>
-            <div
-              className="delivery-actions"
-              id="delivery-actions"
-              hidden={!active}
-            >
-              <button
-                className="button button-primary"
-                id="cue-button"
-                type="button"
-                hidden={session?.status !== "awaiting_cue"}
-                disabled={busy || pendingCue}
-                onClick={() => action("cue")}
-              >
-                {pendingCue
-                  ? `Giving ${winnerName} the floor…`
-                  : `I don't know, ${winnerName}. Why?`}
-              </button>
-              <button
-                className="button button-secondary"
-                id="cancel-button"
-                type="button"
-                disabled={busy}
-                onClick={() => action("cancel")}
-              >
-                {session &&
-                ["queued", "gathering", "judging"].includes(session.status)
-                  ? "Adjourn the meeting"
-                  : "Please don't"}
-              </button>
-              <div
-                className="countdown"
-                id="countdown"
-                role="timer"
-                aria-label="Seconds until the punchline"
-                hidden={session?.status !== "countdown"}
-              >
-                {countdown || "…"}
-              </div>
-            </div>
-            <fieldset
-              className="reactions"
-              id="reactions"
-              hidden={session?.status !== "revealed"}
-            >
-              <legend>Did Bobby pick the right joke?</legend>
-              <div className="reaction-options">
-                <button
-                  className="button button-reaction"
-                  type="button"
-                  data-rating="1"
-                  aria-pressed={session?.rating === 1}
-                  disabled={busy || session?.rating !== null}
-                  onClick={() => action("rating", { rating: 1 })}
-                >
-                  Nothing
-                </button>
-                <button
-                  className="button button-reaction"
-                  type="button"
-                  data-rating="3"
-                  aria-pressed={session?.rating === 3}
-                  disabled={busy || session?.rating !== null}
-                  onClick={() => action("rating", { rating: 3 })}
-                >
-                  Audible groan
-                </button>
-                <button
-                  className="button button-reaction"
-                  type="button"
-                  data-rating="5"
-                  aria-pressed={session?.rating === 5}
-                  disabled={busy || session?.rating !== null}
-                  onClick={() => action("rating", { rating: 5 })}
-                >
-                  I'm telling someone
-                </button>
-              </div>
-              <p className="field-note" id="rating-note">
-                {ratingNote}
-              </p>
-            </fieldset>
-          </section>
-
+          </div>
           <details
             className="meeting-minutes"
             id="minutes-panel"
@@ -680,13 +688,14 @@ export default function Council() {
           </details>
         </main>
         <footer className="site-footer">
-          <p>Somewhere in Arlen, Texas.</p>
+          <p>
+            Somewhere in Arlen, Texas. <span>Probably still talking.</span>
+          </p>
           <p>
             An unofficial fan project for{" "}
             <a href="https://www.inngest.com/12-days-of-workflows">
-              12 Days of Workflows
+              12 Days of Workflows ↗
             </a>
-            .
           </p>
         </footer>
       </div>
