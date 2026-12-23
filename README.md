@@ -94,12 +94,16 @@ Meeting URLs are unguessable UUID capability links: anyone you share a meeting l
 
 ```sh
 pnpm check
+pnpm smoke:frontend
 pnpm smoke
 # or test the deployed app:
 COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke
+COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke:frontend
 ```
 
 `check` runs TypeScript and state-boundary tests for punchline privacy, cancellation isolation, idempotency, first-reaction scoring, early cues, outbox persistence, agenda revisions, snapshot restoration, and duplicate audit batches.
+
+`smoke:frontend` checks production cache headers, conditional requests using the old bundled timestamp, matching homepage/direct HTML, and every HTML control referenced by the script. Both Express and Vercel send `no-store` for the unversioned frontend. Express also disables `Last-Modified`, since bundled files can share the same synthetic timestamp across deployments.
 
 `smoke` exercises real HTTP → Inngest → persisted state → HTTP flows: three independent submissions, either Bobby variant, durable cue and reveal, attributed score receipt, batching, cancellation isolation, debounced revisions, and fail-fast rejection. It creates demo meetings in the target environment. Queue load can increase its runtime.
 

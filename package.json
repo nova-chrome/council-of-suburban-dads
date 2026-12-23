@@ -11,7 +11,8 @@
     "dev": "node scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env.local --import tsx src/server.ts",
     "check": "tsc --noEmit && tsx --test tests/*.test.ts",
-    "smoke": "tsx scripts/smoke.ts"
+    "smoke": "tsx scripts/smoke.ts",
+    "smoke:frontend": "tsx scripts/frontend-smoke.ts"
   },
   "dependencies": {
     "express": "^5.1.0",

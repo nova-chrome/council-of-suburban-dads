@@ -91,7 +91,16 @@ app.post("/api/sessions/:id/rating", async (req, res) => {
   res.json(await store.publicSession(req.params.id));
 });
 
-app.use(express.static(resolve("public"), { etag: false, maxAge: 0 }));
+// Bundled files can share a synthetic mtime across deployments. Never validate
+// HTML against that timestamp or cache unversioned assets independently of it.
+app.use(express.static(resolve("public"), {
+  etag: false, lastModified: false, cacheControl: false,
+  setHeaders: res => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("CDN-Cache-Control", "no-store");
+    res.setHeader("Vercel-CDN-Cache-Control", "no-store");
+  },
+}));
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (error instanceof ActionError) { res.status(error.status).json({ error: error.message }); return; }
   if (error instanceof SyntaxError) { res.status(400).json({ error: "The request was not valid JSON. Reload and try again." }); return; }
