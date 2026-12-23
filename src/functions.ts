@@ -59,7 +59,7 @@ export const conveneCouncil = inngest.createFunction(
   {
     id: "convene-council", triggers: [sessionRequested], retries: 2,
     debounce: { key: "event.data.requestId", period: "3s", timeout: "10s" },
-    concurrency: [{ limit: 10 }, { limit: 1, key: "event.data.userId" }],
+    concurrency: [{ limit: 5 }, { limit: 1, key: "event.data.userId" }],
     priority: { run: "event.data.tier == 'vip' ? 120 : 0" },
     cancelOn: cancellation,
     onFailure: async ({ event }) => {

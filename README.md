@@ -25,7 +25,7 @@ The jokes and judging policies are deterministic fixtures, with nine character-s
 | 3 | Invoke | Bobby's selected judging policy uses `step.invoke()` to call `bobby-judges-jokes`, with its own retries. |
 | 4 | Wait for event | `step.waitForEvent()` pauses for your cue; persisted actions close the early-click race. |
 | 5 | Sleep and cancel | `step.sleepUntil()` holds the punchline. `cancelOn` matches the meeting ID; durable state also prevents a late reveal. |
-| 6 | Concurrency keys | `convene-council` allows one executing step per visitor, with a separate total cap of ten. Waiting runs release their slots. |
+| 6 | Concurrency keys | `convene-council` allows one executing step per visitor, with a separate total cap of five. Waiting runs release their slots. |
 | 7 | Throttling | `write-dad-joke` starts at most three runs per six seconds, with a burst of three; excess dads queue. |
 | 8 | Debounce | Agenda events debounce for three seconds per meeting, bounded by ten seconds. Only the latest revision starts the council. |
 | 9 | Fan-out | `step.sendEvent()` sends one event per dad. Their independent runs have separate retries; the parent joins saved submissions. |
