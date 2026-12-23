@@ -341,21 +341,13 @@ function Landscape() {
 export default function AlleyScene({
   session,
   topic,
-  setTopic,
   vip,
-  setVip,
   countdown,
-  locked,
-  chairLocked,
 }: {
   session: PublicSession | null;
   topic: string;
-  setTopic: (topic: string) => void;
   vip: boolean;
-  setVip: (vip: boolean) => void;
   countdown: number;
-  locked: boolean;
-  chairLocked: boolean;
 }) {
   const status = session?.status ?? "idle";
   const closeup = ["awaiting_cue", "countdown", "revealed"].includes(status);
@@ -465,16 +457,12 @@ export default function AlleyScene({
           );
         })}
       </div>
-      <div className="alley-props" aria-label="Choose an agenda from the alley">
+      <div className="alley-props" aria-hidden="true">
         {(["lawnmowers", "grilling", "thermostats"] as const).map((value) => (
-          <button
-            type="button"
+          <div
             key={value}
             className={`scene-prop prop-${value}`}
-            aria-label={`Choose ${value}`}
-            aria-pressed={topic === value}
-            onClick={() => setTopic(value)}
-            disabled={locked}
+            data-selected={topic === value}
           >
             <TopicProp topic={value} />
             <span>
@@ -484,16 +472,12 @@ export default function AlleyScene({
                   ? "The grill"
                   : "Thermostat"}
             </span>
-          </button>
+          </div>
         ))}
       </div>
-      <button
-        type="button"
+      <div
         className={`chair-prop${vip ? " is-vip" : ""}`}
-        aria-label="Bring the good folding chair"
-        aria-pressed={vip}
-        disabled={chairLocked}
-        onClick={() => setVip(!vip)}
+        aria-hidden="true"
       >
         <svg viewBox="0 0 110 110" fill="none" aria-hidden="true">
           <g
@@ -513,8 +497,8 @@ export default function AlleyScene({
             />
           </g>
         </svg>
-        <span>{vip ? "Good chair ✓" : "Your chair ↗"}</span>
-      </button>
+        <span>{vip ? "VIP chair" : "Folding chair"}</span>
+      </div>
       {gone && (
         <div className="adjourned-stamp">
           Adjourned<span>The alley will recover</span>

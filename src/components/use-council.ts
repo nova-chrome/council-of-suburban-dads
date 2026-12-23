@@ -75,6 +75,17 @@ export function useCouncil() {
     [accept],
   );
 
+  const clearMeeting = useCallback(() => {
+    if (busyRef.current || (current.current && !terminal.has(current.current.status))) return;
+    current.current = null;
+    setSession(null);
+    setError("");
+    const url = new URL(window.location.href);
+    url.searchParams.delete("meeting");
+    url.hash = "";
+    window.history.replaceState(null, "", url);
+  }, []);
+
   useEffect(() => {
     mounted.current = true;
     let disposed = false;
@@ -162,5 +173,5 @@ export function useCouncil() {
     };
   }, [accept]);
 
-  return { session, busy, error, now, mutate };
+  return { session, busy, error, now, mutate, clearMeeting };
 }

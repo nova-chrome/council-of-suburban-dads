@@ -17,19 +17,11 @@ const html = await response.text();
 assert.match(html, /<title>Council of Suburban Dads<\/title>/);
 for (const id of [
   "meeting-controls",
-  "quick-topic",
-  "quick-start-button",
   "topic-form",
   "topic",
   "vip",
   "start-button",
-  "top-cue-button",
-  "revise-button",
-  "retry-button",
-  "cue-button",
-  "cancel-button",
-  "reactions",
-  "minutes-panel",
+  "workflow-heading",
   "proof-grid",
   "invalid-button",
   "name-hank",
@@ -47,9 +39,11 @@ assert.equal(
   "All workflow primitives must be server-rendered",
 );
 assert.match(html, /aria-label="Meeting progress"/);
-assert.match(html, /Judge’s tour/);
+assert.match(html, /Workflow inspector/);
+assert.equal((html.match(/<select\b/g) ?? []).length, 1, "One topic picker must guide the first run");
+assert.equal((html.match(/id="start-button"/g) ?? []).length, 1, "One start action must guide the first run");
 console.log(
-  "PASS server-rendered council, first-screen start, five-stage progress, and twelve workflow primitives",
+  "PASS single topic picker and start action, prominent live workflow, and twelve workflow primitives",
 );
 
 const revalidated = await fetch(new URL("/", origin), {

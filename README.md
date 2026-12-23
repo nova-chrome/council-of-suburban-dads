@@ -8,15 +8,15 @@ Built for [Inngest's 12 Days of Workflows](https://www.inngest.com/12-days-of-wo
 
 Public app: **https://council-of-suburban-dads.vercel.app**
 
-1. Pick lawnmowers, grilling, or thermostats, then **Convene the council**. You have a three-second quiet period to change the topic and **Revise the agenda**.
+1. Pick lawnmowers, grilling, or thermostats, then **Start a joke**. You have a three-second quiet period to change the topic and **Update topic**.
 2. Three independent dad runs submit jokes. Bobby's experiment selects his “craft” or “heart” judging policy and invokes an independent judge function.
-3. Ask the winning dad **Why?** using the button near the top, then wait for the three-second durable pause. You have ten minutes to give the cue. **Please don't** cancels the run and keeps every punchline private.
+3. Ask the winning dad **Why?** using **Why? Hear the punchline** in the player, then wait for the three-second durable pause. You have ten minutes to give the cue. **Stop this joke** cancels the run and keeps every punchline private.
 4. Rate Bobby's choice within two minutes. Inngest records the reaction against the selected experiment variant.
-5. Open **Judge’s tour** near the top, then expand **How one joke uses all twelve primitives** and **meeting minutes** for the receipt. **Try a forbidden agenda** demonstrates a permanent workflow error.
+5. Follow the **Live workflow** beside the player. Open **Workflow inspector** for all twelve receipts, Bobby’s scorecard, meeting minutes, and the judge’s walkthrough. **Test a forbidden agenda** demonstrates a permanent workflow error.
 
 The library contains nine scripted jokes across three topics. Bobby scores the actual submissions with two deterministic lexical policies: craft adds brevity, wordplay cues, and surprise; heart favors first-person stakes and self-deprecation, with smaller wordplay and surprise bonuses. All three dads can win: for example, craft selects Dale’s grilling submission. The scorecard shows each component and total; ties follow council order (Hank, Dale, Bill). This is an intentionally small text rubric, not an LLM or a general humor evaluator. Agent Evals runs a real experiment comparing the policies, with attributed audience scores. Scoring lives in [`src/judging.ts`](src/judging.ts). The control flow, queues, waits, cancellation, batching, persistence, and scores all run on the backend.
 
-The lexical rubric uses the `bobbys-judging-style-v2` experiment group so earlier fixed-winner scores remain separate. The live receipt labels each primitive **Exercised**, **Configured**, or **Pending**. Concurrency, throttling, and priority remain configured in the receipt: their runtime effects require overlapping runs and inspection in Inngest. A normal meeting does not claim to prove queue ordering. Debounce is exercised when a revised agenda actually starts; Agent Evals is exercised only after score acknowledgment.
+The lexical rubric uses the `bobbys-judging-style-v2` experiment group so earlier fixed-winner scores remain separate. The player has one set of controls that changes with the meeting: topic → wait → ask why → react → choose another joke. The illustration reflects the selected topic and VIP chair; its props are decorative. The live receipt labels each primitive **Exercised**, **Configured**, or **Pending**. Concurrency, throttling, and priority remain configured in the receipt: their runtime effects require overlapping runs and inspection in Inngest. A normal meeting does not claim to prove queue ordering. Debounce is exercised when a revised agenda actually starts; Agent Evals is exercised only after score acknowledgment.
 
 ## All twelve primitives
 
