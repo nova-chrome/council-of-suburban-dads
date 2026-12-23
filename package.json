@@ -1,0 +1,26 @@
+{
+  "name": "council-of-suburban-dads",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node --env-file-if-exists=.env.local --import tsx src/server.ts",
+    "check": "tsc --noEmit && tsx --test tests/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "inngest": "4.26.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^25.0.0",
+    "tsx": "^4.23.0",
+    "typescript": "^5.9.3"
+  }
+}

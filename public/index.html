@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3eb">
+  <meta name="description" content="Hank, Dale, and Bill write the dad jokes. Bobby decides who gets the floor. A very unnecessary council meeting.">
+  <title>Council of Suburban Dads</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the council</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="The alley council home">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M8 29h25M13 28V16l8-5 8 5v12M10 15l11-7 11 7M18 28v-8h7v8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 23v6M33 23v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        The alley council
+      </a>
+      <span class="edition">12 primitives. One dad joke.</span>
+    </header>
+
+    <main id="main">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <h1 id="page-title">A very serious meeting.<br>A very unserious joke.</h1>
+          <p>Hank, Dale, and Bill bring the jokes.<br>Bobby decides who gets the floor.</p>
+        </div>
+        <form class="topic-form" id="topic-form">
+          <label for="topic">Bring a topic to the alley</label>
+          <div class="topic-control">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 16h15l-2-6H7l-3 6Zm3-6L5 5H2m7 3h6m-8 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <select id="topic" name="topic" aria-describedby="demo-note"><option value="lawnmowers">Lawnmowers</option><option value="grilling">Grilling</option><option value="thermostats">Thermostats</option></select>
+          </div>
+          <label class="priority-option"><input type="checkbox" id="vip"> Bring the good folding chair <span>VIP queue priority</span></label>
+          <button class="button button-primary" id="start-button" type="submit">Convene the council</button>
+          <button class="button button-secondary" id="revise-button" type="button" hidden>Revise the agenda</button>
+          <p class="field-note" id="demo-note">Three seconds to change the agenda. Scripted jokes, real workflows.</p>
+        </form>
+      </section>
+
+      <p class="error-message" id="error" role="alert" hidden></p>
+
+      <section class="meeting" aria-labelledby="council-heading">
+        <div class="section-heading">
+          <h2 id="council-heading">The usual suspects</h2>
+          <span class="meeting-state" id="meeting-state">Waiting by the fence</span>
+        </div>
+        <div class="council-layout">
+          <div class="dad-seats" id="dad-seats"></div>
+          <aside class="judge-seat" aria-labelledby="judge-name">
+            <div class="judge-intro">
+              <div class="portrait portrait-bobby" aria-hidden="true">B</div>
+              <div><span class="role-label">The final authority</span><h3 id="judge-name">Bobby</h3><p>Unqualified. Unbothered.</p></div>
+            </div>
+            <div class="judge-rule" aria-hidden="true"></div>
+            <svg class="quote-mark" viewBox="0 0 32 24" fill="currentColor" aria-hidden="true"><path d="M0 24V13C0 5 4 1 12 0v5c-4 1-6 3-6 6h6v13H0Zm19 0V13c0-8 4-12 12-13v5c-4 1-6 3-6 6h6v13H19Z"/></svg>
+            <p class="verdict" id="verdict">Three grown men.<br>One questionable decision.<br>I'll handle it.</p>
+            <p class="judge-note" id="judge-note">Bobby will choose a winner once all three dads submit.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="delivery" id="delivery" aria-labelledby="delivery-heading" hidden>
+        <div class="delivery-content">
+          <span class="role-label" id="delivery-label">The council is at work</span>
+          <h2 id="delivery-heading">Good things take a few dad seconds.</h2>
+          <p class="punchline" id="punchline" hidden></p>
+          <p class="delivery-note" id="delivery-note">The dads are preparing their submissions.</p>
+          <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+        </div>
+        <div class="delivery-actions" id="delivery-actions">
+          <button class="button button-primary" id="cue-button" type="button" hidden>I don't know, Bill. Why?</button>
+          <button class="button button-secondary" id="cancel-button" type="button">Please don't</button>
+          <div class="countdown" id="countdown" role="timer" aria-label="Seconds until the punchline" hidden>3</div>
+        </div>
+        <fieldset class="reactions" id="reactions" hidden>
+          <legend>Did Bobby pick the right joke?</legend>
+          <div class="reaction-options">
+            <button class="button button-reaction" type="button" data-rating="1" aria-pressed="false">Nothing</button>
+            <button class="button button-reaction" type="button" data-rating="3" aria-pressed="false">Audible groan</button>
+            <button class="button button-reaction" type="button" data-rating="5" aria-pressed="false">I'm telling someone</button>
+          </div>
+          <p class="field-note" id="rating-note">Your verdict on Bobby's verdict.</p>
+        </fieldset>
+      </section>
+
+      <details class="meeting-minutes" id="minutes-panel" hidden>
+        <summary>Read the meeting minutes <span id="minutes-count"></span></summary>
+        <ol id="minutes-list"></ol>
+      </details>
+      <details class="workflow-proof" id="workflow-proof">
+        <summary>How one joke uses all twelve primitives <span id="proof-count">The council's unnecessary machinery</span></summary>
+        <p class="field-note">Real Inngest runs, not browser timers. Open several tabs to create queue contention; bring a VIP chair to move ahead of regular meetings. Priority applies while work is queued.</p>
+        <div class="proof-grid" id="proof-grid"></div>
+        <div class="proof-actions"><button type="button" class="button button-secondary" id="invalid-button">Try a forbidden agenda</button><a href="https://github.com/nova-chrome/council-of-suburban-dads" target="_blank" rel="noopener">Read the code and judge's guide ↗</a></div>
+        <p class="field-note">The forbidden agenda intentionally fails once with NonRetriableError. Bobby's “craft” and “heart” policies are deterministic fixtures; your reaction is recorded as a real Agent Eval in Inngest Cloud.</p>
+      </details>
+    </main>
+    <footer class="site-footer"><p>Somewhere in Arlen, Texas.</p><p>An unofficial fan project for <a href="https://www.inngest.com/12-days-of-workflows">12 Days of Workflows</a>.</p></footer>
+  </div>
+</body>
+</html>

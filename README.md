@@ -1,0 +1,108 @@
+# Council of Suburban Dads
+
+**Twelve Inngest primitives to deliver one dad joke.** Hank, Dale, and Bill submit jokes. Bobby chooses a winner. You ask “Why?” The winning dad takes a dramatic pause, unless you stop him first.
+
+Built for [Inngest's 12 Days of Workflows](https://www.inngest.com/12-days-of-workflows). An unofficial fan project, not affiliated with King of the Hill or its creators.
+
+## Try it
+
+Public app: **https://council-of-suburban-dads.vercel.app**
+
+1. Pick lawnmowers, grilling, or thermostats, then **Convene the council**. You have a three-second quiet period to change the topic and **Revise the agenda**.
+2. Three independent dad runs submit jokes. Bobby's experiment selects his “craft” or “heart” judging policy and invokes an independent judge function.
+3. Ask the winning dad **Why?** and wait for the three-second durable pause. **Please don't** cancels the run and keeps every punchline private.
+4. Rate Bobby's choice within two minutes. Inngest records the reaction against the selected experiment variant.
+5. Expand **How one joke uses all twelve primitives** and **meeting minutes** for the receipt. **Try a forbidden agenda** demonstrates a permanent workflow error.
+
+The jokes and judging policies are deterministic fixtures, with nine character-specific jokes across three topics. There are no LLM calls or fabricated AI outputs. Agent Evals is a real Inngest experiment with real audience scores; it compares two scripted decision policies. “Craft” picks Hank; “heart” picks Bill. The control flow, queues, waits, cancellation, batching, persistence, and scores all run on the backend.
+
+## All twelve primitives
+
+| Day | Primitive | Where it earns its place |
+| --- | --- | --- |
+| 1 | Durable steps | `open-meeting`, `submit-joke`, and `deliver-punchline` checkpoint state and work across retries. |
+| 2 | Fail fast | `NonRetriableError` rejects agendas outside the council's jurisdiction and invalid submissions. The forbidden-agenda button exercises this branch. |
+| 3 | Invoke | Bobby's selected judging policy uses `step.invoke()` to call `bobby-judges-jokes`, with its own retries. |
+| 4 | Wait for event | `step.waitForEvent()` pauses for your cue; persisted actions close the early-click race. |
+| 5 | Sleep and cancel | `step.sleepUntil()` holds the punchline. `cancelOn` matches the meeting ID; durable state also prevents a late reveal. |
+| 6 | Concurrency keys | `convene-council` allows one executing step per visitor, with a separate total cap of ten. Waiting runs release their slots. |
+| 7 | Throttling | `write-dad-joke` starts at most three runs per six seconds, with a burst of three; excess dads queue. |
+| 8 | Debounce | Agenda events debounce for three seconds per meeting, bounded by ten seconds. Only the latest revision starts the council. |
+| 9 | Fan-out | `step.sendEvent()` sends one event per dad. Their independent runs have separate retries; the parent joins saved submissions. |
+| 10 | Priority | The VIP folding chair sets `priority.run` to 120; regular seats get zero. This affects queued work during contention. |
+| 11 | Batching | Three submission activity events enter `batch-meeting-minutes`, grouped per meeting, max three or five seconds. One durable archive call commits the batch. |
+| 12 | Agent Evals | `scoreMiddleware`, `group.experiment`, `step.score`, and `inngest.score.experiment` record eligibility and normalized audience reactions with explicit run/variant attribution. |
+
+Implementation: [`src/functions.ts`](src/functions.ts). Event contracts: [`src/events.ts`](src/events.ts).
+
+```mermaid
+flowchart TD
+  A[Agenda revisions] -->|debounce 3 seconds| B[Open meeting]
+  B -->|fan-out| H[Hank]
+  B -->|fan-out| D[Dale]
+  B -->|fan-out| L[Bill]
+  H --> J[Join three saved submissions]
+  D --> J
+  L --> J
+  J --> E[Experiment: craft or heart]
+  E -->|invoke| V[Bobby's verdict]
+  V --> W[Wait for your Why]
+  W --> S[Durable dramatic pause]
+  S --> P[Reveal punchline]
+  P --> R[Audience reaction scores variant]
+  H & D & L --> Q[Batched clerk's minutes]
+  C[Cancel matching meeting] -.-> B
+  C -.-> S
+```
+
+## Run locally
+
+Requires Node 24+ and pnpm 9.
+
+```sh
+pnpm install
+pnpm dev
+```
+
+App: http://localhost:3210 · Inngest Dev Server: http://localhost:8288
+
+`pnpm dev` reuses an existing Dev Server or starts its own, registering the council app. Use `PORT=3211 INNGEST_DEV_PORT=8295 pnpm dev` for isolated ports. Local state stays in ignored `.data/council.sqlite` across app restarts. Local Inngest runs are in-memory unless you start the CLI yourself with `--persist`.
+
+No keys are needed locally. The Dev Server executes the experiment and score operations; use Inngest Cloud for the experiment comparison UI.
+
+## Deployment
+
+The public app uses Vercel's Express runtime, Inngest Cloud, and a **private Vercel Blob** store. SQLite is only used in memory to apply existing transactional rules to a meeting snapshot. Private Blob is the durable source of truth on Vercel; no production state depends on a local disk or warm function instance.
+
+Each meeting is a separate private JSON snapshot. Conditional Blob writes use the previous ETag, retrying conflicts so simultaneous dad submissions cannot overwrite each other. Reads bypass the CDN and use identity encoding to preserve the strong ETag. The object store's token never reaches the browser.
+
+Environment variables in the Vercel project:
+
+```dotenv
+INNGEST_EVENT_KEY=your-production-event-key
+INNGEST_SIGNING_KEY=your-production-signing-key
+BLOB_READ_WRITE_TOKEN=provided-by-the-connected-private-blob-store
+```
+
+Never set `INNGEST_DEV` in production. Deploy, then sync the production URL `https://council-of-suburban-dads.vercel.app/api/inngest` in Inngest Cloud. The app exports its Express server for Vercel; it opens a local listener only outside Vercel. To run against Cloud locally, load `.env.local` and use `pnpm start`; Cloud still needs a publicly reachable serve endpoint, so use the deployed app for the full production path.
+
+Actions and outgoing events are committed together. HTTP handlers await event delivery before responding. Stable event IDs deduplicate retries. Reading a meeting retries any pending outbox items, so reopening a saved link recovers a previously unreachable event service. The demo does not run a background outbox daemon on serverless hosts.
+
+Meeting URLs are unguessable UUID capability links: anyone you share a meeting link with can view and act on it. Topics and reactions are the only visitor content stored. This is a small public competition demo, not a multi-user account system. VIP is a free demonstration control, not a payment feature.
+
+## Verification
+
+```sh
+pnpm check
+pnpm smoke
+# or test the deployed app:
+COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke
+```
+
+`check` runs TypeScript and state-boundary tests for punchline privacy, cancellation isolation, idempotency, first-reaction scoring, early cues, outbox persistence, agenda revisions, snapshot restoration, and duplicate audit batches.
+
+`smoke` exercises real HTTP → Inngest → persisted state → HTTP flows: three independent submissions, either Bobby variant, durable cue and reveal, attributed score receipt, batching, cancellation isolation, debounced revisions, and fail-fast rejection. It creates demo meetings in the target environment. Queue load can increase its runtime.
+
+## Submission
+
+See [`SUBMISSION.md`](SUBMISSION.md) for the pitch, judge's walkthrough, and submission checklist. The deadline on the event page is December 23, 2026, at 11:59 p.m. Eastern.
