@@ -115,3 +115,27 @@ test("resuming never reopens a cancelled or delivered meeting", () => {
   assert.throws(() => store.retry("ended-case"));
   assert.equal(store.publicSession("ended-case").punchline, null);
 });
+
+test("an expired human wait is visible even if the workflow server lost the run", () => {
+  const store = fresh(); ready(store, "lost-run-case");
+  store.db.prepare("UPDATE sessions SET expires_at = ? WHERE id = ?").run(Date.now() - 1000, "lost-run-case");
+  assert.equal(store.publicSession("lost-run-case").status, "expired");
+  assert.equal(store.get("lost-run-case").status, "expired");
+  assert.equal(store.publicSession("lost-run-case").punchline, null);
+  assert.throws(() => store.cue("lost-run-case"));
+});
+
+test("a new local engine marks interrupted meetings recoverable, while hot reloads do not", () => {
+  const store = fresh();
+  store.recoverLocalEngine("engine-a");
+  ready(store, "restart-case");
+  assert.equal(store.recoverLocalEngine("engine-a"), 0);
+  assert.equal(store.get("restart-case").status, "awaiting_cue");
+  assert.equal(store.recoverLocalEngine("engine-b"), 1);
+  assert.equal(store.get("restart-case").status, "failed");
+  assert.match(store.get("restart-case").error!, /restarted/);
+  assert.equal(store.retry("restart-case").status, "queued");
+  assert.equal(store.candidates("restart-case").length, 3);
+  assert.equal(store.recoverLocalEngine("engine-b"), 0);
+  assert.equal(store.get("restart-case").status, "queued");
+});

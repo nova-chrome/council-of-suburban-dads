@@ -1,5 +1,8 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 
 const port = Number(process.env.PORT) || 3210;
 const devPort = Number(process.env.INNGEST_DEV_PORT) || 8288;
@@ -22,8 +25,8 @@ function stop(code = 0) {
   }, 1500).unref();
 }
 
-function launch(command, args, env = {}) {
-  const child = spawn(command, args, { detached: true, stdio: "inherit", env: { ...process.env, ...env } });
+function launch(command, args, env = {}, cwd = process.cwd()) {
+  const child = spawn(command, args, { detached: true, stdio: "inherit", cwd, env: { ...process.env, ...env } });
   children.push(child);
   child.on("error", error => { console.error(error.message); stop(1); });
   child.on("exit", code => { if (!stopping) stop(code ?? 1); });
@@ -59,9 +62,13 @@ try {
     await waitFor(`${devUrl}/dev`, 2000);
     console.log(`Reusing the Inngest Dev Server on ${devPort}; it will stay running when this app stops.`);
   }
-  launch("./node_modules/.bin/tsx", ["watch", "src/server.ts"], { INNGEST_DEV: devUrl, INNGEST_DEVSERVER_URL: devUrl, PORT: String(port) });
+  launch("./node_modules/.bin/tsx", ["watch", "src/server.ts"], { INNGEST_DEV: devUrl, INNGEST_DEVSERVER_URL: devUrl, PORT: String(port), COUNCIL_DEV_ENGINE_ID: reuseDev ? "" : randomUUID() });
   await waitFor(`${appUrl}/api/health`);
-  if (!reuseDev) launch("npx", ["--yes", "--ignore-scripts=false", "inngest-cli@latest", "dev", "--port", String(devPort), "--no-discovery", "-u", `${appUrl}/api/inngest`]);
+  if (!reuseDev) {
+    const stateDir = resolve(".data", `inngest-${devPort}`);
+    mkdirSync(stateDir, { recursive: true });
+    launch("npx", ["--yes", "--ignore-scripts=false", "inngest-cli@latest", "dev", "--persist", "--port", String(devPort), "--no-discovery", "-u", `${appUrl}/api/inngest`], {}, stateDir);
+  }
   await waitFor(`${devUrl}/dev`);
   const sync = await fetch(`${appUrl}/api/inngest`, { method: "PUT" });
   if (!sync.ok) throw new Error(`Inngest registration returned ${sync.status}.`);

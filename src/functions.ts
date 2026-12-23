@@ -3,13 +3,15 @@ import { activityRecorded, dadRequested, dadSubmitted, punchlineCued, sessionCan
 import { dadIds, scriptedVerdict, topicJokes, topics, type Topic } from "./fixtures.js";
 import { inngest, store } from "./runtime.js";
 
-const cueTimeout = Math.max(1000, Number(process.env.COUNCIL_CUE_TIMEOUT_MS) || 120_000);
+const cueTimeout = Math.max(1000, Number(process.env.COUNCIL_CUE_TIMEOUT_MS) || 600_000);
 const cancellation = [{ event: sessionCancelled, match: "data.requestId" }];
 
 export const writeDadJoke = inngest.createFunction(
   {
     id: "write-dad-joke", triggers: [dadRequested], retries: 2, cancelOn: cancellation,
     throttle: { limit: 3, period: "6s", burst: 3 },
+    concurrency: [{ limit: 5 }, { limit: 1, key: "event.data.userId" }],
+    priority: { run: "event.data.tier == 'vip' ? 120 : 0" },
     onFailure: async ({ event }) => { await store.fail(event.data.event.data.requestId, "A dad could not submit his joke. Convene another meeting."); },
   },
   async ({ event, step }) => {
@@ -59,7 +61,7 @@ export const conveneCouncil = inngest.createFunction(
   {
     id: "convene-council", triggers: [sessionRequested], retries: 2,
     debounce: { key: "event.data.requestId", period: "3s", timeout: "10s" },
-    concurrency: [{ limit: 5 }, { limit: 1, key: "event.data.userId" }],
+    concurrency: 5,
     priority: { run: "event.data.tier == 'vip' ? 120 : 0" },
     cancelOn: cancellation,
     onFailure: async ({ event }) => {
@@ -79,7 +81,7 @@ export const conveneCouncil = inngest.createFunction(
     });
     if (!active) return { status: "cancelled" };
 
-    await step.sendEvent("send-agenda-to-every-dad", dadIds.map(dadId => ({ name: dadRequested.name, data: { requestId: id, dadId } })));
+    await step.sendEvent("send-agenda-to-every-dad", dadIds.map(dadId => ({ name: dadRequested.name, data: { requestId: id, dadId, userId: event.data.userId, tier: event.data.tier } })));
     for (let attempt = 0; ; attempt++) {
       const state = await step.run(`count-submissions-${attempt}`, async () => ({ active: await store.active(id), count: (await store.candidates(id)).length }));
       if (!state.active) return { status: "adjourned" };

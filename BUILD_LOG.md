@@ -30,3 +30,12 @@
 - Pinned the SDK base URL explicitly and checked two simultaneous local app/server pairs: each server kept its own callback address.
 - Added saved-meeting recovery and revision-aware failure handling, so delayed failures from old requests cannot interrupt a retry.
 - Added regression checks for recovery, obsolete failure callbacks, and protection of already ended meetings; ten state tests now pass.
+
+## Phase 4: Meetings should not block other meetings
+
+- Reproduced the visitor's stalled queue using the same browser cookie; previous smoke tests used a different visitor for every meeting and missed it.
+- Moved keyed concurrency onto the short joke-writing jobs, leaving human waits out of that visitor lane. A second meeting now reaches its verdict while the first still waits for Why.
+- Made overdue cue windows expire in saved state even when the local workflow server has lost the corresponding execution, and extended new cue windows to ten minutes.
+- Tested an actual local engine restart. Persisted history did not resume the paused execution, so a fresh engine now marks interrupted meetings recoverable and Resume creates a new workflow revision.
+- Moved the Why action near the top and added a plain-language next step; restored polling when returning through the browser's back cache.
+- Verified twelve state tests, same-visitor queue isolation, restart recovery, browser return navigation, punchline delivery, and a scored reaction. Jokes remain explicitly scripted.

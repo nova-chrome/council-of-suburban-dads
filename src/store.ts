@@ -52,6 +52,7 @@ export class CouncilStore {
         request_id TEXT NOT NULL REFERENCES sessions(id), key TEXT NOT NULL,
         value TEXT NOT NULL, PRIMARY KEY(request_id, key)
       );
+      CREATE TABLE IF NOT EXISTS runtime_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
   }
 
@@ -59,6 +60,20 @@ export class CouncilStore {
     this.db.exec("BEGIN IMMEDIATE");
     try { const result = fn(); this.db.exec("COMMIT"); return result; }
     catch (error) { this.db.exec("ROLLBACK"); throw error; }
+  }
+
+  recoverLocalEngine(engineId: string) {
+    return this.transaction(() => {
+      const previous = this.db.prepare("SELECT value FROM runtime_settings WHERE key = 'dev-engine'").get() as { value: string } | undefined;
+      if (previous?.value === engineId) return 0;
+      const interrupted = this.db.prepare("SELECT id FROM sessions WHERE status IN ('queued', 'gathering', 'judging', 'awaiting_cue', 'countdown')").all() as { id: string }[];
+      for (const row of interrupted) {
+        this.fail(row.id, "The local workflow server restarted. Resume this saved meeting to continue.");
+        this.minute(row.id, `engine-restarted-${engineId}`, "The local workflow server restarted; this saved meeting can be resumed.");
+      }
+      this.db.prepare("INSERT INTO runtime_settings(key, value) VALUES ('dev-engine', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(engineId);
+      return interrupted.length;
+    });
   }
 
   get(id: string): SessionRow {
@@ -136,9 +151,7 @@ export class CouncilStore {
       const row = this.get(id);
       if (row.cued_at && ["awaiting_cue", "countdown", "revealed"].includes(row.status)) return this.publicSession(id);
       if (row.status !== "awaiting_cue") throw new ActionError("Wait for Bobby's verdict before asking why.");
-      if (row.expires_at !== null && row.expires_at <= Date.now()) {
-        throw new ActionError("This meeting has expired. Convene a new council.");
-      }
+      if (row.expires_at !== null && row.expires_at <= Date.now()) return this.expire(id);
       this.db.prepare("UPDATE sessions SET cued_at = ?, updated_at = ? WHERE id = ?").run(Date.now(), Date.now(), id);
       this.minute(id, "cued", "You asked why. The winning dad has been given the floor.");
       this.enqueue(`cue-${id}`, "council/punchline.cued", id);
@@ -177,12 +190,13 @@ export class CouncilStore {
     });
   }
 
-  expire(id: string) {
+  private expireRow(id: string): void {
     this.db.prepare("UPDATE sessions SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'awaiting_cue' AND cued_at IS NULL")
       .run(Date.now(), id);
     if (this.get(id).status === "expired") this.minute(id, "expired", "Nobody asked why. The dads went home.");
-    return this.publicSession(id);
   }
+
+  expire(id: string) { this.expireRow(id); return this.publicSession(id); }
 
   fail(id: string, message: string) {
     this.db.prepare("UPDATE sessions SET status = 'failed', error = ?, updated_at = ? WHERE id = ? AND status NOT IN ('revealed', 'cancelled', 'expired')")
@@ -227,7 +241,11 @@ export class CouncilStore {
   }
 
   publicSession(id: string) {
-    const row = this.get(id);
+    let row = this.get(id);
+    if (row.status === "awaiting_cue" && row.cued_at === null && row.expires_at !== null && row.expires_at <= Date.now()) {
+      this.expireRow(id);
+      row = this.get(id);
+    }
     const released = row.status === "revealed";
     const candidates = this.candidates(id).map(joke => ({
       dadId: joke.dadId, setup: joke.setup,

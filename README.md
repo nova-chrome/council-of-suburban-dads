@@ -10,7 +10,7 @@ Public app: **https://council-of-suburban-dads.vercel.app**
 
 1. Pick lawnmowers, grilling, or thermostats, then **Convene the council**. You have a three-second quiet period to change the topic and **Revise the agenda**.
 2. Three independent dad runs submit jokes. Bobby's experiment selects his “craft” or “heart” judging policy and invokes an independent judge function.
-3. Ask the winning dad **Why?** and wait for the three-second durable pause. **Please don't** cancels the run and keeps every punchline private.
+3. Ask the winning dad **Why?** using the button near the top, then wait for the three-second durable pause. You have ten minutes to give the cue. **Please don't** cancels the run and keeps every punchline private.
 4. Rate Bobby's choice within two minutes. Inngest records the reaction against the selected experiment variant.
 5. Expand **How one joke uses all twelve primitives** and **meeting minutes** for the receipt. **Try a forbidden agenda** demonstrates a permanent workflow error.
 
@@ -25,7 +25,7 @@ The jokes and judging policies are deterministic fixtures, with nine character-s
 | 3 | Invoke | Bobby's selected judging policy uses `step.invoke()` to call `bobby-judges-jokes`, with its own retries. |
 | 4 | Wait for event | `step.waitForEvent()` pauses for your cue; persisted actions close the early-click race. |
 | 5 | Sleep and cancel | `step.sleepUntil()` holds the punchline. `cancelOn` matches the meeting ID; durable state also prevents a late reveal. |
-| 6 | Concurrency keys | `convene-council` allows one executing step per visitor, with a separate total cap of five. Waiting runs release their slots. |
+| 6 | Concurrency keys | `write-dad-joke` allows one executing joke-writing step per visitor, with a total cap of five. Human waits do not reserve a visitor lane. |
 | 7 | Throttling | `write-dad-joke` starts at most three runs per six seconds, with a burst of three; excess dads queue. |
 | 8 | Debounce | Agenda events debounce for three seconds per meeting, bounded by ten seconds. Only the latest revision starts the council. |
 | 9 | Fan-out | `step.sendEvent()` sends one event per dad. Their independent runs have separate retries; the parent joins saved submissions. |
@@ -66,7 +66,7 @@ pnpm dev
 
 App: http://localhost:3210 · Inngest Dev Server: http://localhost:8288
 
-`pnpm dev` reuses an existing Dev Server or starts its own, registering the council app. Use `PORT=3211 INNGEST_DEV_PORT=8295 pnpm dev` for isolated ports. Local state stays in ignored `.data/council.sqlite` across app restarts. Local Inngest runs are in-memory unless you start the CLI yourself with `--persist`.
+`pnpm dev` reuses an existing Dev Server or starts its own, registering the council app. Use `PORT=3211 INNGEST_DEV_PORT=8295 pnpm dev` for isolated ports. Local state stays in ignored `.data/council.sqlite` across app restarts. New Dev Servers start with `--persist` and save local history under ignored `.data/inngest-PORT/`. A fresh local engine marks interrupted meetings as recoverable; **Resume saved meeting** starts a new workflow revision. This is different from resuming the exact paused execution in Cloud. An already running external Dev Server keeps its own settings.
 
 No keys are needed locally. The Dev Server executes the experiment and score operations; use Inngest Cloud for the experiment comparison UI.
 
@@ -110,3 +110,13 @@ See [`SUBMISSION.md`](SUBMISSION.md) for the pitch, judge's walkthrough, and sub
 ## If a local meeting stays queued
 
 The Dev Server must register the same app port you are visiting. `pnpm dev` now passes an explicit SDK base URL, so an isolated test server cannot overwrite another server's callback address. A saved queued or failed meeting has **Resume saved meeting**; this creates a new revision while ignoring delayed failures from older requests. Recovery never reopens a cancelled or delivered meeting.
+
+
+Additional live regressions:
+
+```sh
+pnpm exec tsx scripts/queue-smoke.ts
+pnpm exec tsx scripts/restart-smoke.ts
+```
+
+The queue check keeps one meeting waiting while a second from the same visitor is judged. The restart check uses isolated ports 3212 and 8297, restarts during a human wait, and verifies that Resume recovers the saved meeting and delivers its punchline. Those ports must be free.

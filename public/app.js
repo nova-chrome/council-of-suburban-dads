@@ -71,6 +71,7 @@ function render() {
   const key = JSON.stringify([session?.id, session?.status, session?.candidates, session?.winner]);
   if (key !== lastSeatRender) { $('dad-seats').innerHTML = dads.map(seat).join(''); lastSeatRender = key; }
   const active = session && !terminal.has(session.status);
+  show('top-cue-button', session?.status === 'awaiting_cue');
   $('start-button').disabled = busy || Boolean(active);
   setText('start-button', busy && !session ? 'Summoning the dads…' : active ? 'Council in session' : session ? 'Convene another council' : 'Convene the council');
   const statusText = {
@@ -93,6 +94,20 @@ function render() {
   show('cue-button', session.status === 'awaiting_cue');
   $('cue-button').disabled = busy || Boolean(pendingCue);
   const winnerName = dads.find(dad => dad.id === session.winner)?.name || 'the winner';
+  $('top-cue-button').disabled = busy || Boolean(pendingCue);
+  setText('top-cue-button', pendingCue ? 'Preparing the punchline…' : `Ask ${winnerName} why`);
+  const nextStep = {
+    queued: 'The agenda is settling. You can revise it before the dads start.',
+    gathering: `Collecting jokes: ${session.candidates.length} of 3 submitted.`,
+    judging: 'All three jokes are in. Bobby is choosing his favourite.',
+    awaiting_cue: pendingCue ? 'Your cue is saved. The punchline is on its way.' : `Bobby picked ${winnerName}. It’s your turn: ask why to hear the punchline.`,
+    countdown: 'The winning dad is taking a three-second dramatic pause.',
+    revealed: 'The joke is delivered. Rate Bobby’s choice below, or convene another council.',
+    cancelled: 'Meeting adjourned. You can convene another council.',
+    expired: 'The cue window ended. Convene another council when you’re ready.',
+    failed: 'The workflow stopped. Resume the saved meeting or convene another council.',
+  };
+  setText('next-step', nextStep[session.status]);
   setText('cue-button', pendingCue ? `Giving ${winnerName} the floor…` : `I don't know, ${winnerName}. Why?`);
   show('cancel-button', Boolean(active));
   $('cancel-button').disabled = busy;
@@ -153,7 +168,7 @@ function renderProof() {
     ['Invoke', 'Bobby judges in an independent child run.', Boolean(session?.verdict)],
     ['Wait for event', 'The winner waits for your “Why?”', Boolean(session?.cuedAt)],
     ['Sleep + cancel', 'A cancellable, durable dramatic pause.', ['countdown', 'revealed', 'cancelled'].includes(session?.status)],
-    ['Concurrency keys', 'One step at a time per visitor; other visitors have their own lane.', started],
+    ['Concurrency keys', 'Joke-writing steps have a visitor lane. Waiting for Why never reserves that lane.', submitted > 0],
     ['Throttling', 'At most three dad runs start per six seconds.', submitted > 0],
     ['Debounce', `Three quiet seconds; latest agenda wins. Revision ${w.startedRevision || w.revision || 1}.`, started],
     ['Fan-out', 'Three events, three independent dad runs.', submitted === 3],
@@ -199,12 +214,19 @@ $('revise-button').addEventListener('click', () => { if (session?.status === 'qu
 $('retry-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/retry`); });
 $('invalid-button').addEventListener('click', () => { if (!session || terminal.has(session.status)) void mutate('/api/sessions', { requestId: crypto.randomUUID(), scenario: 'invalid-agenda' }); });
 $('cue-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/cue`); });
+$('top-cue-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/cue`); });
 $('cancel-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/cancel`); });
 for (const button of document.querySelectorAll('[data-rating]')) {
   button.addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/rating`, { rating: Number(button.dataset.rating) }); });
 }
-const ticker = setInterval(updateCountdown, 250);
+let ticker = setInterval(updateCountdown, 250);
 window.addEventListener('pagehide', () => { disposed = true; clearTimeout(pollTimer); clearInterval(ticker); });
+window.addEventListener('pageshow', () => {
+  if (!disposed) return;
+  disposed = false;
+  ticker = setInterval(updateCountdown, 250);
+  void poll();
+});
 
 render();
 const savedId = new URL(location.href).searchParams.get('meeting');
