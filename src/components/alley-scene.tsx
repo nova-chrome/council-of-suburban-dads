@@ -396,7 +396,7 @@ export default function AlleyScene({
     >
       <Landscape />
       <div className="scene-location">
-        <span className="live-dot" /> ARLEN, TX <span>•</span> THE ALLEY{" "}
+        <span className="live-dot" /> Arlen, TX <span>•</span> The alley{" "}
         <span className="scene-weather">87° & mildly concerned</span>
       </div>
       <div
@@ -449,14 +449,14 @@ export default function AlleyScene({
                 {names[who]}
                 <span>
                   {winner
-                    ? "HAS THE FLOOR"
+                    ? "Has the floor"
                     : who === "bobby"
-                      ? "THE FINAL AUTHORITY"
+                      ? "The final authority"
                       : who === "hank"
-                        ? "PROPANE & PRINCIPLES"
+                        ? "Propane & principles"
                         : who === "dale"
-                          ? "TRUSTS NOBODY"
-                          : "HAPPY TO BE HERE"}
+                          ? "Trusts nobody"
+                          : "Happy to be here"}
                 </span>
               </div>
             </div>
@@ -477,10 +477,10 @@ export default function AlleyScene({
             <TopicProp topic={value} />
             <span>
               {value === "lawnmowers"
-                ? "THE LAWN"
+                ? "The lawn"
                 : value === "grilling"
-                  ? "THE GRILL"
-                  : "THE THERMOSTAT"}
+                  ? "The grill"
+                  : "Thermostat"}
             </span>
           </button>
         ))}
@@ -511,11 +511,11 @@ export default function AlleyScene({
             />
           </g>
         </svg>
-        <span>{vip ? "THE GOOD CHAIR ✓" : "YOUR CHAIR ↗"}</span>
+        <span>{vip ? "Good chair ✓" : "Your chair ↗"}</span>
       </button>
       {gone && (
         <div className="adjourned-stamp">
-          ADJOURNED<span>THE ALLEY WILL RECOVER.</span>
+          Adjourned<span>The alley will recover</span>
         </div>
       )}
       <div className="scene-caption" aria-hidden="true">

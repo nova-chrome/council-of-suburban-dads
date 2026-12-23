@@ -87,11 +87,7 @@ export default function Council() {
     session?.verdict ||
     (!session ? (
       <>
-        Three grown men.
-        <br />
-        One questionable decision.
-        <br />
-        I'll handle it.
+        Three grown men. One questionable decision. I'll handle it.
       </>
     ) : session.status === "judging" ? (
       "Okay. Give me a second. There’s a lot to unpack here."
@@ -106,14 +102,14 @@ export default function Council() {
       ? session.status === "cancelled"
         ? "The verdict stands. The punchline stays classified."
         : "A unanimous decision. Bobby was the only voter."
-      : "Bobby compares two scripted judging policies. Your reaction scores his choice.";
+      : "Bobby judges the submissions. Your reaction scores his choice.";
   const delivery = {
     label: "The council is at work",
     heading: "Good things take a few dad seconds.",
     note:
       session?.status === "judging"
         ? "All three submissions are in. Bobby is choosing a winner."
-        : "Three separate dad workflows are preparing their jokes.",
+        : "Hank, Dale, and Bill are each preparing a joke.",
   };
   if (
     session &&
@@ -125,7 +121,7 @@ export default function Council() {
       session.status === "awaiting_cue"
         ? "You know your part. Ask why, or spare yourself."
         : session.status === "countdown"
-          ? "A three-second durable pause. The winner insists it helps."
+          ? "A three-second pause. The winner insists it helps."
           : `${winnerName} would like to thank the council for this opportunity.`;
   } else if (session?.status === "cancelled") {
     Object.assign(delivery, {
@@ -152,12 +148,12 @@ export default function Council() {
   }
   const ratingNote =
     session?.workflow.evaluation?.status === "scored"
-      ? "Agent Eval recorded in Inngest. Bobby will take it personally."
+      ? "Reaction recorded. Bobby will take it personally."
       : session?.workflow.evaluation?.status === "unrated"
         ? "The two-minute scoring window closed. You can still hear the joke."
         : session?.rating
-          ? "Reaction saved. Recording the Agent Eval…"
-          : "Your first reaction scores Bobby’s judging policy. Rate within two minutes.";
+          ? "Reaction saved. Recording your score…"
+          : "Did his choice land? Rate the joke within two minutes.";
   const w = session?.workflow;
   const started = Boolean(w?.runControls);
   const submitted = session?.candidates.length ?? 0;
@@ -222,18 +218,18 @@ export default function Council() {
   ];
 
   const act = !session
-    ? "THE COLD OPEN"
+    ? "The cold open"
     : session.status === "queued"
-      ? "01 / SET THE AGENDA"
+      ? "01 / Set the agenda"
       : ["gathering", "judging"].includes(session.status)
-        ? "02 / COUNCIL BUSINESS"
+        ? "02 / Council business"
         : session.status === "awaiting_cue"
-          ? "03 / YOUR LINE"
+          ? "03 / Your line"
           : session.status === "countdown"
-            ? "04 / COMIC TIMING"
+            ? "04 / Comic timing"
             : session.status === "revealed"
-              ? "05 / HOLD FOR GROANS"
-              : "END SCENE";
+              ? "05 / Hold for groans"
+              : "End scene";
 
   return (
     <>
@@ -268,15 +264,15 @@ export default function Council() {
             <br />A very questionable purpose.
           </span>
           <span className="edition">
-            <span>POWERED BY INNGEST</span>12 primitives. One dad joke.
+            <span>Made with Inngest</span>12 primitives. One dad joke.
           </span>
         </header>
         <main id="main">
           <section className="intro" aria-labelledby="page-title">
             <div className="intro-copy">
-              <span className="eyebrow">A PLAYABLE BACKYARD SITCOM</span>
+              <span className="eyebrow">A playable backyard sitcom</span>
               <h1 id="page-title">
-                Big opinions. <em>Terrible punchlines.</em>
+                Big opinions. <span>Terrible punchlines.</span>
               </h1>
             </div>
             <p className="intro-note">
@@ -307,14 +303,14 @@ export default function Council() {
             <div className="scene-toolbar">
               <span className="scene-direction">
                 {session?.status === "awaiting_cue"
-                  ? "THAT’S YOUR CUE →"
+                  ? "That’s your cue →"
                   : session?.status === "countdown"
-                    ? "THE PAUSE IS PART OF THE JOKE."
+                    ? "The pause is part of the joke"
                     : session?.status === "revealed"
-                      ? "YOU’VE BEEN A VERY PATIENT AUDIENCE."
+                      ? "A very patient audience"
                       : active
-                        ? "COUNCIL BUSINESS. PLEASE STAND BY."
-                        : "YOUR NEXT MOVE"}
+                        ? "Council in session"
+                        : "Your next move"}
               </span>
               <div className="scene-toolbar-actions">
                 <button
@@ -358,8 +354,8 @@ export default function Council() {
               </div>
             </div>
             <div className="theater-bottomline">
-              <span>EST. SOMETIME AFTER THE GAME</span>
-              <span>NO LAUGH TRACK. YOU’RE ON YOUR OWN.</span>
+              <span>Est. sometime after the game</span>
+              <span>No laugh track. You’re on your own.</span>
             </div>
           </section>
           <p className="error-message" id="error" role="alert" hidden={!error}>
@@ -367,7 +363,7 @@ export default function Council() {
           </p>
           <div className="episode-controls" id="controls">
             <div className="agenda">
-              <span className="eyebrow">01 / CALL THE MEETING</span>
+              <span className="eyebrow">01 / Call the meeting</span>
               <form
                 className="topic-form"
                 id="topic-form"
@@ -475,7 +471,7 @@ export default function Council() {
                   <span className="role-label" id="delivery-label">
                     {session
                       ? delivery.label
-                      : "Your part in this very important meeting"}
+                      : "How this meeting works"}
                   </span>
                   <h2 id="delivery-heading">
                     {session
@@ -492,7 +488,7 @@ export default function Council() {
                   <p className="delivery-note" id="delivery-note">
                     {session
                       ? delivery.note
-                      : "Pick an object in the alley to set the agenda, then convene the council. Bobby will decide whose joke you get to hear."}
+                      : "Pick a topic and convene the council. Three dads submit a joke, Bobby picks his favorite, and you ask why. You can still stop the punchline."}
                   </p>
                   <p
                     id="announcement"
@@ -595,7 +591,7 @@ export default function Council() {
                   B.
                 </span>
                 <div>
-                  <h3 id="verdict-title">BOBBY’S RULING</h3>
+                  <h3 id="verdict-title">Bobby’s ruling</h3>
                   <p id="verdict" className="verdict">
                     {verdict}
                   </p>
