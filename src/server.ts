@@ -77,6 +77,10 @@ app.post("/api/sessions/:id/cue", async (req, res) => {
   await store.cue(req.params.id); await deliverOutbox(req.params.id);
   res.json(await store.publicSession(req.params.id));
 });
+app.post("/api/sessions/:id/retry", async (req, res) => {
+  await store.retry(req.params.id); await deliverOutbox(req.params.id);
+  res.json(await store.publicSession(req.params.id));
+});
 app.post("/api/sessions/:id/cancel", async (req, res) => {
   await store.cancel(req.params.id); await deliverOutbox(req.params.id);
   res.json(await store.publicSession(req.params.id));

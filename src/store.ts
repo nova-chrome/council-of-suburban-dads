@@ -190,6 +190,28 @@ export class CouncilStore {
     if (this.get(id).status === "failed") this.minute(id, "failed", "The meeting hit a problem. Convene a new council to try again.");
   }
 
+  failCurrentRevision(id: string, revision: number, message: string) {
+    if (Number(this.metadata(id).revision) !== revision) return;
+    this.fail(id, message);
+  }
+
+  retry(id: string) {
+    return this.transaction(() => {
+      const row = this.get(id);
+      if (!["queued", "failed"].includes(row.status)) throw new ActionError("This meeting is already progressing. Wait for Bobby's verdict.");
+      const meta = this.metadata(id);
+      const retries = Number(meta.retries ?? 0) + 1;
+      if (retries > 3) throw new ActionError("This meeting could not recover. Convene another council.");
+      const revision = Number(meta.revision ?? 1) + 1;
+      this.db.prepare("UPDATE sessions SET status = 'queued', winner = NULL, verdict = NULL, error = NULL, expires_at = NULL, cued_at = NULL, reveal_at = NULL, updated_at = ? WHERE id = ?").run(Date.now(), id);
+      this.setMetadata(id, "revision", revision);
+      this.setMetadata(id, "retries", retries);
+      this.minute(id, `retry-${revision}`, "The saved meeting was resumed with a fresh workflow request.");
+      this.enqueue(`request-${id}-${revision}`, "council/session.requested", id, { userId: meta.userId, tier: meta.tier, revision });
+      return this.publicSession(id);
+    });
+  }
+
   rate(id: string, rating: number) {
     if (![1, 3, 5].includes(rating)) throw new ActionError("Choose one of the three reactions.", 400);
     const row = this.get(id);

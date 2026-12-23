@@ -82,6 +82,8 @@ function render() {
   renderProof();
   show('revise-button', session?.status === 'queued');
   $('revise-button').disabled = busy;
+  show('retry-button', session?.status === 'failed' || (session?.status === 'queued' && Date.now() - session.updatedAt > 30000));
+  $('retry-button').disabled = busy;
   $('invalid-button').disabled = busy || Boolean(active);
   if (!session) return;
   show('delivery', true);
@@ -121,7 +123,7 @@ function render() {
   } else if (session.status === 'failed') {
     label = 'Meeting interrupted'; heading = 'The council couldn’t finish this one.'; note = session.error;
   } else if (session.status === 'queued') {
-    note = 'Your meeting is saved. Waiting for the workflow server to begin.';
+    note = Date.now() - session.updatedAt > 30000 ? 'This meeting has not started. Use “Resume saved meeting” above to retry it.' : 'Your meeting is saved. The agenda settles for three seconds, then the dads begin.';
   }
   setText('delivery-label', label);
   setText('delivery-heading', heading);
@@ -194,6 +196,7 @@ $('topic-form').addEventListener('submit', event => {
   void mutate('/api/sessions', { requestId: crypto.randomUUID(), topic: $('topic').value, tier: $('vip').checked ? 'vip' : 'regular' });
 });
 $('revise-button').addEventListener('click', () => { if (session?.status === 'queued') void mutate(`/api/sessions/${session.id}/topic`, { topic: $('topic').value }); });
+$('retry-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/retry`); });
 $('invalid-button').addEventListener('click', () => { if (!session || terminal.has(session.status)) void mutate('/api/sessions', { requestId: crypto.randomUUID(), scenario: 'invalid-agenda' }); });
 $('cue-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/cue`); });
 $('cancel-button').addEventListener('click', () => { if (session) void mutate(`/api/sessions/${session.id}/cancel`); });

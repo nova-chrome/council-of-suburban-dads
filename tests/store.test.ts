@@ -91,3 +91,27 @@ test("cloud snapshots restore candidates, outbox, and idempotent batches", () =>
   assert.equal(second.metadata("snapshot-case").archivedEvents, 2);
   assert.equal(second.publicSession("snapshot-case").minutes.filter(item => item.key === "batched-audit").length, 1);
 });
+
+test("resuming a saved meeting ignores failures from superseded requests", () => {
+  const store = fresh();
+  store.create("resume-case", "lawnmowers", { userId: "visitor-one", tier: "vip" });
+  store.failCurrentRevision("resume-case", 1, "Old callback was unreachable.");
+  assert.equal(store.get("resume-case").status, "failed");
+  const resumed = store.retry("resume-case");
+  assert.equal(resumed.status, "queued");
+  assert.equal(resumed.error, null);
+  assert.equal(resumed.workflow.revision, 2);
+  store.start("resume-case");
+  store.failCurrentRevision("resume-case", 1, "A delayed old failure arrived.");
+  assert.equal(store.get("resume-case").status, "gathering");
+  const latest = JSON.parse(store.pendingEvents().at(-1)!.payload);
+  assert.deepEqual(latest, { requestId: "resume-case", userId: "visitor-one", tier: "vip", revision: 2 });
+  assert.throws(() => store.retry("resume-case"));
+});
+
+test("resuming never reopens a cancelled or delivered meeting", () => {
+  const store = fresh(); ready(store, "ended-case");
+  store.cancel("ended-case");
+  assert.throws(() => store.retry("ended-case"));
+  assert.equal(store.publicSession("ended-case").punchline, null);
+});

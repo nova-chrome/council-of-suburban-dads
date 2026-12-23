@@ -23,3 +23,10 @@
 - Preserved the transactional SQLite rules locally and reused them in isolated in-memory snapshots backed by private Blob in production. Conditional writes protect simultaneous dad submissions.
 - Found that compressed Blob reads return weak ETags. Identity encoding preserves the strong ETag needed for conditional updates; a real parallel cloud-storage check now passes.
 - Added a forbidden-agenda demonstration, a twelve-primitives receipt, state tests, an expanded live smoke check, and the submission pitch.
+
+## Phase 3: Recovering a local meeting
+
+- Found a local Dev Server registration still pointing to a stopped test app. Restored the live local callback and recovered the visitor's saved meeting.
+- Pinned the SDK base URL explicitly and checked two simultaneous local app/server pairs: each server kept its own callback address.
+- Added saved-meeting recovery and revision-aware failure handling, so delayed failures from old requests cannot interrupt a retry.
+- Added regression checks for recovery, obsolete failure callbacks, and protection of already ended meetings; ten state tests now pass.

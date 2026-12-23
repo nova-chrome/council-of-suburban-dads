@@ -63,13 +63,15 @@ export const conveneCouncil = inngest.createFunction(
     priority: { run: "event.data.tier == 'vip' ? 120 : 0" },
     cancelOn: cancellation,
     onFailure: async ({ event }) => {
-      await store.fail(event.data.event.data.requestId, "The council could not finish this meeting. Convene another council to try again.");
+      const request = event.data.event.data;
+      await store.failCurrentRevision(request.requestId, request.revision, "The council could not finish this meeting. Resume it or convene another council to try again.");
     },
   },
   async ({ event, step, group, runId }) => {
     const id = event.data.requestId;
     const active = await step.run("open-meeting", async () => {
       const current = await store.get(id);
+      if (Number((await store.metadata(id)).revision) !== event.data.revision) return false;
       if (!topics.includes(current.topic as Topic)) throw new NonRetriableError("Unsupported agenda: the council will not retry it.");
       await store.setMetadata(id, "startedRevision", event.data.revision);
       await store.setMetadata(id, "runControls", { keyedConcurrency: true, priority: event.data.tier, debounce: "3s" });

@@ -106,3 +106,7 @@ COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke
 ## Submission
 
 See [`SUBMISSION.md`](SUBMISSION.md) for the pitch, judge's walkthrough, and submission checklist. The deadline on the event page is December 23, 2026, at 11:59 p.m. Eastern.
+
+## If a local meeting stays queued
+
+The Dev Server must register the same app port you are visiting. `pnpm dev` now passes an explicit SDK base URL, so an isolated test server cannot overwrite another server's callback address. A saved queued or failed meeting has **Resume saved meeting**; this creates a new revision while ignoring delayed failures from older requests. Recovery never reopens a cancelled or delivered meeting.
