@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import AlleyScene from "./alley-scene";
+import WorkflowProgress from "./workflow-progress";
+import { workflowProof } from "../workflow";
 import { terminal, useCouncil } from "./use-council";
 
 const dads = [
@@ -31,6 +33,7 @@ export default function Council() {
   const { session, busy, error, now, mutate } = useCouncil();
   const [topic, setTopic] = useState("lawnmowers");
   const [vip, setVip] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   useEffect(() => {
     if (
       session?.topic &&
@@ -42,19 +45,20 @@ export default function Council() {
     if (session) setVip(session.workflow.tier === "vip");
   }, [session?.id, session?.workflow.tier]);
   const active = Boolean(session && !terminal.has(session.status));
+  const rejectedAgenda = Boolean(session?.workflow.rejectedAgenda);
   const pendingCue = Boolean(
     session?.status === "awaiting_cue" && session.cuedAt,
   );
   const winnerName =
     dads.find((dad) => dad.id === session?.winner)?.name || "the winner";
   const canRetry =
-    session?.status === "failed" ||
+    (session?.status === "failed" && !rejectedAgenda) ||
     (session?.status === "queued" && now - session.updatedAt > 30000);
   const countdown = session?.revealAt
     ? Math.max(0, Math.ceil((session.revealAt - now) / 1000))
     : 3;
   function showScene() {
-    document.getElementById("council-heading")?.scrollIntoView({
+    document.getElementById("meeting-controls")?.scrollIntoView({
       block: "start",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "instant"
@@ -77,8 +81,9 @@ export default function Council() {
       "The joke is delivered. Rate Bobby’s choice below, or convene another council.",
     cancelled: "Meeting adjourned. You can convene another council.",
     expired: "The cue window ended. Convene another council when you’re ready.",
-    failed:
-      "The workflow stopped. Resume the saved meeting or convene another council.",
+    failed: rejectedAgenda
+      ? "The forbidden agenda was rejected permanently. Pick a supported topic and convene another council."
+      : "The workflow stopped. Resume the saved meeting or convene another council.",
   };
   const nextStep = session
     ? nextSteps[session.status]
@@ -89,6 +94,10 @@ export default function Council() {
       <>
         Three grown men. One questionable decision. I'll handle it.
       </>
+    ) : rejectedAgenda ? (
+      "That agenda is outside our jurisdiction. A rare triumph for bureaucracy."
+    ) : session.status === "failed" ? (
+      "We’re going to need a new meeting."
     ) : session.status === "judging" ? (
       "Okay. Give me a second. There’s a lot to unpack here."
     ) : session.status === "cancelled" ? (
@@ -137,9 +146,9 @@ export default function Council() {
     });
   } else if (session?.status === "failed") {
     Object.assign(delivery, {
-      label: "Meeting interrupted",
-      heading: "The council couldn’t finish this one.",
-      note: session.error ?? "",
+      label: rejectedAgenda ? "Permanent rejection" : "Meeting interrupted",
+      heading: rejectedAgenda ? "Agenda rejected. No appeals." : "The council couldn’t finish this one.",
+      note: rejectedAgenda ? "The forbidden topic was rejected without retrying. No dads were summoned and no jokes were submitted." : session.error ?? "",
     });
   } else if (session?.status === "queued") {
     delivery.note = canRetry
@@ -155,67 +164,7 @@ export default function Council() {
           ? "Reaction saved. Recording your score…"
           : "Did his choice land? Rate the joke within two minutes.";
   const w = session?.workflow;
-  const started = Boolean(w?.runControls);
-  const submitted = session?.candidates.length ?? 0;
-  const proof: [string, string, boolean][] = [
-    ["Durable steps", "Saved work survives retries.", started],
-    [
-      "Fail fast",
-      "Invalid agendas stop without retries.",
-      started || session?.status === "failed",
-    ],
-    [
-      "Invoke",
-      "Bobby judges in an independent child run.",
-      Boolean(session?.verdict),
-    ],
-    [
-      "Wait for event",
-      "The winner waits for your “Why?”",
-      Boolean(session?.cuedAt),
-    ],
-    [
-      "Sleep + cancel",
-      "A cancellable, durable dramatic pause.",
-      Boolean(
-        session &&
-          ["countdown", "revealed", "cancelled"].includes(session.status),
-      ),
-    ],
-    [
-      "Concurrency keys",
-      "Joke-writing steps have a visitor lane. Waiting for Why never reserves that lane.",
-      submitted > 0,
-    ],
-    [
-      "Throttling",
-      "At most three dad runs start per six seconds.",
-      submitted > 0,
-    ],
-    [
-      "Debounce",
-      `Three quiet seconds; latest agenda wins. Revision ${w?.startedRevision || w?.revision || 1}.`,
-      started,
-    ],
-    ["Fan-out", "Three events, three independent dad runs.", submitted === 3],
-    [
-      "Priority",
-      `${w?.tier === "vip" ? "VIP chair: +120 seconds" : "Regular chair"} in the work queue.`,
-      started,
-    ],
-    [
-      "Batching",
-      `${w?.archivedEvents || 0} submission records archived in batches of up to three.`,
-      (w?.archivedEvents ?? 0) >= 3,
-    ],
-    [
-      "Agent Evals",
-      w?.evaluation
-        ? `${w.evaluation.variant} policy · ${w.evaluation.status}`
-        : "Two judging policies; your reaction scores the chosen variant.",
-      Boolean(w?.evaluation),
-    ],
-  ];
+  const proof = workflowProof(session);
 
   const act = !session
     ? "The cold open"
@@ -230,6 +179,16 @@ export default function Council() {
             : session.status === "revealed"
               ? "05 / Hold for groans"
               : "End scene";
+
+  function startMeeting() {
+    if (busy || active) return;
+    showScene();
+    void mutate("/api/sessions", {
+      requestId: crypto.randomUUID(),
+      topic,
+      tier: vip ? "vip" : "regular",
+    });
+  }
 
   return (
     <>
@@ -281,12 +240,37 @@ export default function Council() {
               And you, enabling the whole thing.
             </p>
           </section>
+          <div className="quick-start" id="meeting-controls" aria-label="Start a council meeting">
+            <div className="quick-start-controls">
+              <label className="sr-only" htmlFor="quick-topic">Meeting topic</label>
+              <select id="quick-topic" value={topic} disabled={busy || (active && session?.status !== "queued")} onChange={event => setTopic(event.target.value)}>
+                <option value="lawnmowers">Lawnmowers</option>
+                <option value="grilling">Grilling</option>
+                <option value="thermostats">Thermostats</option>
+              </select>
+              {session?.status === "queued" ? (
+                <button className="button button-primary" type="button" id="quick-revise-button" disabled={busy} onClick={() => action("topic", { topic })}>
+                  Revise the agenda
+                </button>
+              ) : session?.status === "awaiting_cue" ? (
+                <button className="button button-primary" type="button" id="quick-cue-button" disabled={busy || pendingCue} onClick={() => action("cue")}>
+                  {pendingCue ? "Preparing the punchline…" : `Ask ${winnerName} why`}
+                </button>
+              ) : (
+                <button className="button button-primary" type="submit" form="topic-form" id="quick-start-button" disabled={busy || active}>
+                  {busy ? "Saving the meeting…" : active ? "Council in session" : session ? "Convene another council" : "Convene the council"}
+                </button>
+              )}
+            </div>
+            <a href="#workflow-proof" onClick={() => setTourOpen(true)}>Judge’s tour ↓</a>
+          </div>
+          <WorkflowProgress session={session} />
           <section className="theater" aria-labelledby="council-heading">
             <div className="theater-topline">
               <h2 id="council-heading">{act}</h2>
               <span className="meeting-state" id="meeting-state">
                 {session
-                  ? statusText[session.status]
+                  ? rejectedAgenda ? "Agenda rejected as intended" : statusText[session.status]
                   : "Nothing on the agenda. As usual."}
               </span>
             </div>
@@ -369,14 +353,7 @@ export default function Council() {
                 id="topic-form"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!active) {
-                    showScene();
-                    void mutate("/api/sessions", {
-                      requestId: crypto.randomUUID(),
-                      topic,
-                      tier: vip ? "vip" : "regular",
-                    });
-                  }
+                  startMeeting();
                 }}
               >
                 <label htmlFor="topic">What’s on the agenda?</label>
@@ -598,6 +575,28 @@ export default function Council() {
                   <p className="judge-note" id="judge-note">
                     {judgeNote}
                   </p>
+                  {w?.judging && session?.verdict && (
+                    <details className="judge-scorecard">
+                      <summary>Bobby’s scorecard · {w.judging.style} policy</summary>
+                      <p className="field-note">
+                        {w.judging.style === "craft"
+                          ? "Craft adds brevity, wordplay cues, and surprise."
+                          : "Heart favors personal stakes, with a smaller bonus for wordplay and surprise."}
+                        {" "}These are transparent text rules for scripted jokes. Ties follow council order: Hank, Dale, Bill.
+                      </p>
+                      <table>
+                        <caption className="sr-only">Scores for all three submissions</caption>
+                        <thead><tr><th scope="col">Dad</th><th scope="col">Brevity</th><th scope="col">Wordplay</th><th scope="col">Surprise</th><th scope="col">Heart</th><th scope="col">Total</th></tr></thead>
+                        <tbody>{w.judging.scores.map(score => (
+                          <tr key={score.dadId} data-winner={score.dadId === session.winner}>
+                            <th scope="row">{dads.find(dad => dad.id === score.dadId)?.name}{score.dadId === session.winner ? " · winner" : ""}</th>
+                            <td>{score.brevity}</td><td>{score.wordplay}</td><td>{score.surprise}</td><td>{score.heart}</td><td>{score.score}</td>
+                          </tr>
+                        ))}</tbody>
+                      </table>
+                      <p className="field-note">{w.judging.style === "heart" ? "Heart total = personal stakes + one quarter of each wordplay and surprise score, rounded down." : "Craft total = brevity + wordplay + surprise. Heart points do not contribute to this policy."}</p>
+                    </details>
+                  )}
                 </div>
               </aside>
             </div>
@@ -624,29 +623,32 @@ export default function Council() {
               ))}
             </ol>
           </details>
-          <details className="workflow-proof" id="workflow-proof">
+          <details className="workflow-proof" id="workflow-proof" open={tourOpen} onToggle={event => setTourOpen(event.currentTarget.open)}>
             <summary>
               How one joke uses all twelve primitives{" "}
               <span id="proof-count">
                 {session
-                  ? `${proof.filter((item) => item[2]).length} / 12 observed in this meeting`
+                  ? `${proof.filter(item => item.state === "Exercised").length} / 12 exercised in this meeting`
                   : "The council’s unnecessary machinery"}
               </span>
             </summary>
-            <p className="field-note">
-              Real Inngest runs, not browser timers. Open several tabs to create
-              queue contention; bring a VIP chair to move ahead of regular
-              meetings. Priority applies while work is queued.
-            </p>
+            <p className="field-note">The live receipt distinguishes exercised behavior from configured controls. Queue ordering needs overlapping runs and an Inngest trace; an ordinary meeting does not demonstrate it.</p>
+            <ol className="judges-tour">
+              <li><strong>Hear one joke.</strong> Convene, watch the five stages above, ask why, and rate Bobby. Agent Evals is exercised when the score receipt says scored.</li>
+              <li><strong>Change your mind.</strong> During the three-second agenda window, use the top topic picker and click Revise the agenda. The started revision proves which agenda won.</li>
+              <li><strong>Stop the punchline.</strong> In another meeting, ask why and click Please don’t during the countdown. The cancelled meeting keeps every punchline private.</li>
+              <li><strong>Make a queue.</strong> Open several meetings in separate tabs, bring the good folding chair in one, and convene them close together. Check Inngest’s queued runs for concurrency, throttling, and VIP ordering. Existing work is never preempted.</li>
+              <li><strong>Reject an agenda.</strong> Use the forbidden-agenda button below after the current meeting ends. The permanent-error receipt should show zero dad submissions.</li>
+            </ol>
             <div className="proof-grid" id="proof-grid">
-              {proof.map(([name, description, done], index) => (
+              {proof.map(({name, description, state}, index) => (
                 <div
                   key={name}
-                  className={`proof-item${done ? " is-done" : ""}`}
+                  className={`proof-item${state === "Exercised" ? " is-done" : ""}`}
                 >
-                  <span>{done ? "✓" : String(index + 1).padStart(2, "0")}</span>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
                   <div>
-                    <h3>{name}</h3>
+                    <h3>{name} <span className="proof-state">{state}</span></h3>
                     <p>{description}</p>
                   </div>
                 </div>
@@ -668,17 +670,17 @@ export default function Council() {
                 Try a forbidden agenda
               </button>
               <a
-                href="https://github.com/nova-chrome/council-of-suburban-dads"
+                href="https://github.com/nova-chrome/council-of-suburban-dads/blob/main/SUBMISSION.md"
                 target="_blank"
                 rel="noopener"
               >
-                Read the code and judge's guide ↗
+                Read the judge’s guide ↗
               </a>
             </div>
             <p className="field-note">
               The forbidden agenda intentionally fails once with
               NonRetriableError. Bobby's “craft” and “heart” policies are
-              deterministic fixtures; your reaction is recorded as a real Agent
+              deterministic text-scoring rules; your reaction is recorded as a real Agent
               Eval in Inngest Cloud.
             </p>
           </details>

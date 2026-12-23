@@ -1351,3 +1351,179 @@ h1 > span {
     left: 25%;
   }
 }
+
+.quick-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 24px;
+  scroll-margin-top: 16px;
+}
+.quick-start-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.quick-start select {
+  min-width: 156px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #a7ac94;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14px;
+}
+.quick-start > a {
+  padding: 12px 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.workflow-progress {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.workflow-progress ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 16px;
+}
+.workflow-progress li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.workflow-progress li > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+.workflow-progress li[data-state="current"] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.workflow-progress li[data-state="current"] > span,
+.workflow-progress li[data-state="done"] > span {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--surface);
+}
+.workflow-progress li[data-state="stopped"] > span {
+  border-color: var(--rust);
+  color: var(--rust);
+}
+.bobby-verdict > div {
+  min-width: 0;
+  flex: 1;
+}
+.judge-scorecard {
+  margin-top: 12px;
+  overflow-x: auto;
+  font-size: 12px;
+}
+.judge-scorecard > summary {
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--green);
+}
+.judge-scorecard table {
+  width: 100%;
+  min-width: 360px;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.judge-scorecard th,
+.judge-scorecard td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+}
+.judge-scorecard th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.judge-scorecard thead {
+  color: var(--muted);
+}
+.judge-scorecard tr[data-winner="true"] {
+  background: var(--surface);
+  color: var(--green);
+}
+.judge-scorecard tr[data-winner="true"] th,
+.judge-scorecard tr[data-winner="true"] td:last-child {
+  font-weight: 600;
+}
+.judges-tour {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+  padding-left: 20px;
+  max-width: 800px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.judges-tour strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+.proof-state {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.proof-item.is-done .proof-state {
+  color: var(--green);
+}
+#workflow-proof {
+  scroll-margin-top: 24px;
+}
+@media (max-width: 700px) {
+  .quick-start {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding-bottom: 16px;
+  }
+  .quick-start-controls {
+    width: 100%;
+  }
+  .quick-start select {
+    min-width: 0;
+    width: 40%;
+    font-size: 13px;
+  }
+  .quick-start .button {
+    flex: 1;
+    padding: 8px;
+  }
+  .quick-start > a {
+    padding: 8px 0;
+  }
+  .workflow-progress ol {
+    gap: 8px;
+  }
+  .workflow-progress li {
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .proof-grid {
+    grid-template-columns: 1fr;
+  }
+}

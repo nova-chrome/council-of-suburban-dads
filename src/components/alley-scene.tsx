@@ -385,7 +385,9 @@ export default function AlleyScene({
                   : status === "expired"
                     ? "Nobody asked why. We took the hint."
                     : status === "failed"
-                      ? "Technical difficulties. Even the alley has them."
+                      ? session?.workflow.rejectedAgenda
+                        ? "Outside our jurisdiction. No dads were summoned."
+                        : "Technical difficulties. Even the alley has them."
                       : "Yep. This meeting could’ve been a barbecue.";
   const speaker = closeup && session?.winner ? names[session.winner] : "Bobby";
   return (

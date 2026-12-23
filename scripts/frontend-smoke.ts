@@ -16,6 +16,9 @@ assert.match(
 const html = await response.text();
 assert.match(html, /<title>Council of Suburban Dads<\/title>/);
 for (const id of [
+  "meeting-controls",
+  "quick-topic",
+  "quick-start-button",
   "topic-form",
   "topic",
   "vip",
@@ -43,8 +46,10 @@ assert.equal(
   12,
   "All workflow primitives must be server-rendered",
 );
+assert.match(html, /aria-label="Meeting progress"/);
+assert.match(html, /Judge’s tour/);
 console.log(
-  "PASS server-rendered council, controls, and twelve workflow primitives",
+  "PASS server-rendered council, first-screen start, five-stage progress, and twelve workflow primitives",
 );
 
 const revalidated = await fetch(new URL("/", origin), {

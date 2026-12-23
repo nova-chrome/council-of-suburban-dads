@@ -46,7 +46,3 @@ export const topicJokes: Record<Topic, Record<DadId, Joke>> = {
   },
 };
 export type JudgingStyle = "craft" | "heart";
-export function scriptedVerdict(topic: string, style: JudgingStyle) {
-  if (style === "craft") return { winner: "hank" as DadId, text: `Hank wins. A proper ${topic} pun. No conspiracy required.` };
-  return topic === "lawnmowers" ? fixedVerdict : { winner: "bill" as DadId, text: `Bill wins. I asked for a ${topic} joke, and he gave us character development.` };
-}

@@ -12,9 +12,11 @@ Public app: **https://council-of-suburban-dads.vercel.app**
 2. Three independent dad runs submit jokes. Bobby's experiment selects his “craft” or “heart” judging policy and invokes an independent judge function.
 3. Ask the winning dad **Why?** using the button near the top, then wait for the three-second durable pause. You have ten minutes to give the cue. **Please don't** cancels the run and keeps every punchline private.
 4. Rate Bobby's choice within two minutes. Inngest records the reaction against the selected experiment variant.
-5. Expand **How one joke uses all twelve primitives** and **meeting minutes** for the receipt. **Try a forbidden agenda** demonstrates a permanent workflow error.
+5. Open **Judge’s tour** near the top, then expand **How one joke uses all twelve primitives** and **meeting minutes** for the receipt. **Try a forbidden agenda** demonstrates a permanent workflow error.
 
-The jokes and judging policies are deterministic fixtures, with nine character-specific jokes across three topics. There are no LLM calls or fabricated AI outputs. Agent Evals is a real Inngest experiment with real audience scores; it compares two scripted decision policies. “Craft” picks Hank; “heart” picks Bill. The control flow, queues, waits, cancellation, batching, persistence, and scores all run on the backend.
+The library contains nine scripted jokes across three topics. Bobby scores the actual submissions with two deterministic lexical policies: craft adds brevity, wordplay cues, and surprise; heart favors first-person stakes and self-deprecation, with smaller wordplay and surprise bonuses. All three dads can win: for example, craft selects Dale’s grilling submission. The scorecard shows each component and total; ties follow council order (Hank, Dale, Bill). This is an intentionally small text rubric, not an LLM or a general humor evaluator. Agent Evals runs a real experiment comparing the policies, with attributed audience scores. Scoring lives in [`src/judging.ts`](src/judging.ts). The control flow, queues, waits, cancellation, batching, persistence, and scores all run on the backend.
+
+The lexical rubric uses the `bobbys-judging-style-v2` experiment group so earlier fixed-winner scores remain separate. The live receipt labels each primitive **Exercised**, **Configured**, or **Pending**. Concurrency, throttling, and priority remain configured in the receipt: their runtime effects require overlapping runs and inspection in Inngest. A normal meeting does not claim to prove queue ordering. Debounce is exercised when a revised agenda actually starts; Agent Evals is exercised only after score acknowledgment.
 
 ## All twelve primitives
 

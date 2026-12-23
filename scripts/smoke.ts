@@ -5,7 +5,7 @@ const origin = process.env.COUNCIL_ORIGIN ?? "http://127.0.0.1:3210";
 type Session = {
   id: string; status: string; winner: string; verdict: string; punchline: string | null;
   candidates: { dadId: string; setup: string; punchline?: string }[];
-  rating: number | null; cuedAt: number | null; topic: string; workflow: { startedRevision?: number; archivedEvents?: number; evaluation?: { status: string; variant: string } };
+  rating: number | null; cuedAt: number | null; topic: string; workflow: { startedRevision?: number; archivedEvents?: number; rejectedAgenda?: boolean; judging?: { style: string; scores: { dadId: string; score: number }[] }; evaluation?: { status: string; variant: string } };
 };
 async function api(path: string, body?: unknown): Promise<Session> {
   const response = await fetch(origin + path, body === undefined ? {} : {
@@ -24,20 +24,23 @@ async function wait(id: string, status: string) {
   }
   throw new Error(`Meeting ${id} did not reach ${status}.`);
 }
-async function create() { return api("/api/sessions", { requestId: randomUUID(), topic: "lawnmowers" }); }
+async function create(topic = "lawnmowers") { return api("/api/sessions", { requestId: randomUUID(), topic }); }
 
 const invalid = await fetch(origin + "/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: "propane" }) });
 assert.equal(invalid.status, 400);
 console.log("PASS rejects unsupported topics");
 
-const first = await create();
+const first = await create("grilling");
 const ready = await wait(first.id, "awaiting_cue");
 assert.equal(ready.candidates.length, 3);
-assert.ok(["bill", "hank"].includes(ready.winner));
+assert.ok(ready.workflow.judging, "Bobby must publish a score receipt");
+assert.equal(ready.workflow.judging.scores.length, 3);
+assert.equal(ready.workflow.judging.scores[0].dadId, ready.winner);
+assert.equal(ready.winner, ready.workflow.judging.style === "craft" ? "dale" : "bill");
 assert.equal(ready.punchline, null);
 assert.ok(ready.candidates.every(candidate => candidate.punchline === undefined));
 assert.equal((await api(`/api/sessions/${first.id}`)).status, "awaiting_cue");
-console.log("PASS three real child runs, Bobby verdict, refresh, and punchline privacy");
+console.log("PASS three real child runs, text-based judging and scorecard, refresh, and punchline privacy");
 await api(`/api/sessions/${first.id}/cue`, {});
 await api(`/api/sessions/${first.id}/cue`, {});
 const delivered = await wait(first.id, "revealed");
@@ -84,5 +87,6 @@ while (failed.status !== "failed" && Date.now() < failDeadline) {
 }
 assert.equal(failed.status, "failed");
 assert.equal(failed.candidates.length, 0);
+assert.equal(failed.workflow.rejectedAgenda, true);
 console.log("PASS NonRetriableError rejects a forbidden agenda without dad submissions");
 console.log("All live Inngest smoke checks passed.");

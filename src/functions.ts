@@ -1,6 +1,7 @@
 import { experiment, NonRetriableError } from "inngest";
 import { activityRecorded, dadRequested, dadSubmitted, punchlineCued, sessionCancelled, sessionRequested, verdictRated, verdictRequested } from "./events";
-import { dadIds, scriptedVerdict, topicJokes, topics, type Topic } from "./fixtures";
+import { dadIds, topicJokes, topics, type Topic } from "./fixtures";
+import { judgeSubmissions } from "./judging";
 import { inngest, store } from "./runtime";
 
 const cueTimeout = Math.max(1000, Number(process.env.COUNCIL_CUE_TIMEOUT_MS) || 600_000);
@@ -39,10 +40,11 @@ export const judgeJokes = inngest.createFunction(
     return step.run("record-bobbys-verdict", async () => {
       const id = event.data.requestId;
       if (!(await store.active(id))) return null;
-      if ((await store.candidates(id)).length !== 3) throw new NonRetriableError("Bobby needs all three submissions.");
-      const current = await store.get(id);
-      const verdict = scriptedVerdict(current.topic, event.data.style);
+      const candidates = await store.candidates(id);
+      if (candidates.length !== 3) throw new NonRetriableError("Bobby needs all three submissions.");
+      const verdict = judgeSubmissions(candidates, event.data.style);
       await store.setMetadata(id, "judgingStyle", event.data.style);
+      await store.setMetadata(id, "judging", { style: event.data.style, scores: verdict.scores });
       await store.verdict(id, verdict.winner, verdict.text, cueTimeout);
       return verdict;
     });
@@ -74,7 +76,10 @@ export const conveneCouncil = inngest.createFunction(
     const active = await step.run("open-meeting", async () => {
       const current = await store.get(id);
       if (Number((await store.metadata(id)).revision) !== event.data.revision) return false;
-      if (!topics.includes(current.topic as Topic)) throw new NonRetriableError("Unsupported agenda: the council will not retry it.");
+      if (!topics.includes(current.topic as Topic)) {
+        await store.setMetadata(id, "rejectedAgenda", true);
+        throw new NonRetriableError("Unsupported agenda: the council will not retry it.");
+      }
       await store.setMetadata(id, "startedRevision", event.data.revision);
       await store.setMetadata(id, "runControls", { keyedConcurrency: true, priority: event.data.tier, debounce: "3s" });
       return store.start(id);
@@ -91,7 +96,7 @@ export const conveneCouncil = inngest.createFunction(
     }
     if (!(await step.run("give-bobby-the-floor", () => store.judging(id)))) return { status: "cancelled" };
 
-    const { result, variant, experimentRef } = await group.experiment("bobbys-judging-style", {
+    const { result, variant, experimentRef } = await group.experiment("bobbys-judging-style-v2", {
       variants: {
         craft: () => step.invoke("ask-craft-bobby", { function: judgeJokes, data: { requestId: id, style: "craft" } }),
         heart: () => step.invoke("ask-heart-bobby", { function: judgeJokes, data: { requestId: id, style: "heart" } }),
