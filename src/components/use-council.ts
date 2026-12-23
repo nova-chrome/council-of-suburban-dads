@@ -1,0 +1,166 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { PublicSession } from "../session";
+
+export const terminal = new Set(["revealed", "cancelled", "expired", "failed"]);
+
+async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
+  const data = await response.json();
+  if (!response.ok)
+    throw new Error(
+      data.error || "The meeting could not be reached. Reload and try again.",
+    );
+  return data as T;
+}
+
+export function useCouncil() {
+  const [session, setSession] = useState<PublicSession | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [now, setNow] = useState(0);
+  const current = useRef<PublicSession | null>(null);
+  const busyRef = useRef(false);
+  const mounted = useRef(false);
+  const schedulePoll = useRef<(delay?: number) => void>(() => {});
+
+  const accept = useCallback((next: PublicSession) => {
+    if (
+      !mounted.current ||
+      (current.current?.id === next.id &&
+        current.current.updatedAt > next.updatedAt)
+    )
+      return;
+    current.current = next;
+    setSession(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("meeting", next.id);
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  const mutate = useCallback(
+    async (path: string, data: Record<string, unknown> = {}) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setError("");
+      try {
+        accept(
+          await api<PublicSession>(path, {
+            method: "POST",
+            body: JSON.stringify(data),
+          }),
+        );
+      } catch (problem) {
+        if (mounted.current)
+          setError(
+            problem instanceof Error
+              ? problem.message
+              : "Connection lost. Keep pnpm dev running and try again.",
+          );
+      } finally {
+        busyRef.current = false;
+        if (mounted.current) {
+          setBusy(false);
+          schedulePoll.current(100);
+        }
+      }
+    },
+    [accept],
+  );
+
+  useEffect(() => {
+    mounted.current = true;
+    let disposed = false;
+    let pollTimer: ReturnType<typeof setTimeout>;
+    function schedule(delay = 600) {
+      clearTimeout(pollTimer);
+      if (!disposed) pollTimer = setTimeout(() => void poll(), delay);
+    }
+    async function poll() {
+      if (disposed) return;
+      const saved = current.current;
+      if (!saved || busyRef.current) {
+        schedule(700);
+        return;
+      }
+      try {
+        const next = await api<PublicSession>(
+          `/api/sessions/${encodeURIComponent(saved.id)}`,
+        );
+        if (disposed) return;
+        if (!busyRef.current && current.current?.id === saved.id) accept(next);
+        if (next.status === "queued" && Date.now() - next.createdAt > 5000) {
+          const health = await api<{ workflowError: string | null }>(
+            "/api/health",
+          );
+          if (!disposed && health.workflowError) setError(health.workflowError);
+        }
+      } catch (problem) {
+        if (!disposed)
+          setError(
+            problem instanceof Error
+              ? problem.message
+              : "Connection lost. Keep pnpm dev running; this meeting is saved.",
+          );
+      }
+      const latest = current.current;
+      if (
+        latest &&
+        terminal.has(latest.status) &&
+        latest.workflow.evaluation?.status !== "awaiting-reaction" &&
+        ((latest.workflow.archivedEvents ?? 0) >= 3 ||
+          latest.status !== "revealed")
+      )
+        return;
+      schedule(latest && terminal.has(latest.status) ? 2500 : 900);
+    }
+    schedulePoll.current = schedule;
+    async function restore() {
+      const savedId = new URL(window.location.href).searchParams.get("meeting");
+      if (savedId) {
+        busyRef.current = true;
+        setBusy(true);
+        try {
+          const saved = await api<PublicSession>(
+            `/api/sessions/${encodeURIComponent(savedId)}`,
+          );
+          if (!disposed) accept(saved);
+        } catch (problem) {
+          if (!disposed)
+            setError(
+              problem instanceof Error
+                ? problem.message
+                : "The saved meeting could not be reached.",
+            );
+        } finally {
+          if (!disposed) {
+            busyRef.current = false;
+            setBusy(false);
+          }
+        }
+      }
+      schedule();
+    }
+    setNow(Date.now());
+    const ticker = setInterval(() => setNow(Date.now()), 250);
+    const resume = () => schedule(100);
+    window.addEventListener("pageshow", resume);
+    void restore();
+    return () => {
+      disposed = true;
+      mounted.current = false;
+      clearTimeout(pollTimer);
+      clearInterval(ticker);
+      window.removeEventListener("pageshow", resume);
+    };
+  }, [accept]);
+
+  return { session, busy, error, now, mutate };
+}

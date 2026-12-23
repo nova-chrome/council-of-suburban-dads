@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { DadId, Joke } from "./fixtures.js";
+import type { DadId, Joke } from "./fixtures";
 
 export type Status = "queued" | "gathering" | "judging" | "awaiting_cue" | "countdown" | "revealed" | "cancelled" | "expired" | "failed";
 export type SessionRow = {

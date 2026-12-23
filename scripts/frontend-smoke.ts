@@ -1,29 +1,150 @@
 import assert from "node:assert/strict";
 
 const origin = process.env.COUNCIL_ORIGIN ?? "http://127.0.0.1:3210";
-const bodies = new Map<string, string>();
-for (const path of ["/", "/index.html", "/app.js", "/styles.css"]) {
-  const response = await fetch(new URL(path, origin));
-  assert.equal(response.status, 200, `${path} must load`);
-  assert.match(response.headers.get("cache-control") ?? "", /\bno-store\b/, `${path} must not be cached`);
-  assert.match(response.headers.get("cdn-cache-control") ?? "", /\bno-store\b/, `${path} must bypass shared caches`);
-  bodies.set(path, await response.text());
+const response = await fetch(new URL("/", origin));
+assert.equal(response.status, 200, "Homepage must load");
+assert.match(
+  response.headers.get("cache-control") ?? "",
+  /\bno-store\b/,
+  "Homepage must not be cached",
+);
+assert.match(
+  response.headers.get("cdn-cache-control") ?? "",
+  /\bno-store\b/,
+  "Homepage must bypass shared caches",
+);
+const html = await response.text();
+assert.match(html, /<title>Council of Suburban Dads<\/title>/);
+for (const id of [
+  "topic-form",
+  "topic",
+  "vip",
+  "start-button",
+  "top-cue-button",
+  "revise-button",
+  "retry-button",
+  "cue-button",
+  "cancel-button",
+  "reactions",
+  "minutes-panel",
+  "proof-grid",
+  "invalid-button",
+  "name-hank",
+  "name-dale",
+  "name-bill",
+]) {
+  assert.ok(
+    html.includes(`id="${id}"`),
+    `Server-rendered page is missing #${id}`,
+  );
+}
+assert.equal(
+  (html.match(/class="proof-item/g) ?? []).length,
+  12,
+  "All workflow primitives must be server-rendered",
+);
+console.log(
+  "PASS server-rendered council, controls, and twelve workflow primitives",
+);
 
-  // Reproduce browsers revalidating HTML using the bundled file's old mtime.
-  const revalidated = await fetch(new URL(path, origin), {
-    headers: { "If-Modified-Since": "Sat, 20 Oct 2018 01:46:40 GMT" },
+const revalidated = await fetch(new URL("/", origin), {
+  headers: { "If-Modified-Since": "Sat, 20 Oct 2018 01:46:40 GMT" },
+});
+assert.equal(
+  revalidated.status,
+  200,
+  "An old bundled timestamp must not reuse the document",
+);
+assert.match(await revalidated.text(), /id="topic-form"/);
+const legacy = await fetch(new URL("/index.html", origin), {
+  redirect: "manual",
+});
+assert.equal(
+  legacy.status,
+  308,
+  "Legacy HTML links must redirect to the Next.js homepage",
+);
+assert.equal(new URL(legacy.headers.get("location")!, origin).pathname, "/");
+console.log(
+  "PASS current HTML on conditional requests and legacy homepage redirect",
+);
+
+const assets = new Set(
+  Array.from(
+    html.matchAll(/(?:src|href)="([^"?#]+\.(?:js|css))(?:\?[^"#]*)?"/g),
+    (match) => match[1],
+  ),
+);
+assert.ok(
+  [...assets].some(
+    (path) => path.startsWith("/_next/") && path.endsWith(".js"),
+  ),
+  "Next.js client bundles must load",
+);
+assert.ok(
+  [...assets].some(
+    (path) => path.startsWith("/_next/") && path.endsWith(".css"),
+  ),
+  "Bundled styles must load",
+);
+for (const path of [...assets, "/favicon.svg"]) {
+  const asset = await fetch(new URL(path, origin));
+  assert.equal(asset.status, 200, `${path} must load`);
+  assert.match(
+    asset.headers.get("content-type") ?? "",
+    path.endsWith(".css")
+      ? /text\/css/
+      : path.endsWith(".svg")
+        ? /image\/svg\+xml/
+        : /(?:javascript|ecmascript)/,
+  );
+}
+console.log(`PASS ${assets.size} Next.js JavaScript/CSS assets and favicon`);
+
+const health = await fetch(new URL("/api/health", origin));
+assert.equal(health.status, 200);
+assert.match(health.headers.get("cache-control") ?? "", /\bno-store\b/);
+assert.equal((await health.json()).primitives, 12);
+console.log("PASS uncached Next.js health route");
+
+for (const [label, path, body, headers, status] of [
+  [
+    "same-origin unsupported topic",
+    "/api/sessions",
+    '{"topic":"propane"}',
+    { origin },
+    400,
+  ],
+  ["malformed JSON", "/api/sessions", "{", {}, 400],
+  ["invalid JSON shape", "/api/sessions", "[]", {}, 400],
+  [
+    "oversized body",
+    "/api/sessions",
+    JSON.stringify({ topic: "x".repeat(8192) }),
+    {},
+    413,
+  ],
+  [
+    "cross-origin action",
+    "/api/sessions",
+    "{}",
+    { origin: "https://example.invalid" },
+    403,
+  ],
+  ["invalid meeting ID", "/api/sessions/invalid/cue", "{}", {}, 400],
+] as const) {
+  const result = await fetch(new URL(path, origin), {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
   });
-  assert.equal(revalidated.status, 200, `${path} must not reuse a document based on the old bundled timestamp`);
-  assert.equal(await revalidated.text(), bodies.get(path), `${path} must return the current content`);
-  console.log(`PASS ${path}: no-store and current content on conditional requests`);
+  assert.equal(result.status, status, `${label} must return ${status}`);
+  assert.equal(
+    typeof (await result.json()).error,
+    "string",
+    `${label} must return a JSON error`,
+  );
 }
-
-const html = bodies.get("/")!;
-assert.equal(html, bodies.get("/index.html"), "Homepage and direct HTML must serve the same version");
-assert.match(html, /<script\b[^>]*src="\/app\.js"/, "Homepage must load the checked script");
-assert.match(html, /<link\b[^>]*href="\/styles\.css"/, "Homepage must load the checked stylesheet");
-const ids = new Set(Array.from(html.matchAll(/\bid="([^"]+)"/g), match => match[1]));
-for (const match of bodies.get("/app.js")!.matchAll(/\$\(['"]([^'"]+)['"]\)/g)) {
-  assert.ok(ids.has(match[1]), `JavaScript expects missing HTML control #${match[1]}`);
-}
-console.log("PASS homepage, script, stylesheet, and required controls match");
+console.log(
+  "PASS API validation, JSON errors, body limits, and same-origin protection",
+);

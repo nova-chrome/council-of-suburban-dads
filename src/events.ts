@@ -1,5 +1,5 @@
 import { eventType, staticSchema } from "inngest";
-import type { DadId } from "./fixtures.js";
+import type { DadId } from "./fixtures";
 
 type SessionEvent = { requestId: string };
 export const sessionRequested = eventType("council/session.requested", { schema: staticSchema<SessionEvent & { userId: string; tier: "regular" | "vip"; revision: number }>() });

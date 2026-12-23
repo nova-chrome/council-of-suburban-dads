@@ -9,18 +9,22 @@
   "packageManager": "pnpm@9.15.0",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "start": "node --env-file-if-exists=.env.local --import tsx src/server.ts",
-    "check": "tsc --noEmit && tsx --test tests/*.test.ts",
+    "start": "node scripts/start.mjs",
+    "check": "next typegen && tsc --noEmit && tsx --test tests/*.test.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "smoke:frontend": "tsx scripts/frontend-smoke.ts"
+    "smoke:frontend": "tsx scripts/frontend-smoke.ts",
+    "build": "next build"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "inngest": "4.26.1"
+    "inngest": "4.26.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/express": "^5.0.0",
     "@types/node": "^25.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "tsx": "^4.23.0",
     "typescript": "^5.9.3"
   }

@@ -55,6 +55,10 @@ flowchart TD
   C -.-> S
 ```
 
+## Next.js app
+
+The frontend uses React and the Next.js App Router. `src/app/page.tsx` renders the council; interactive state and polling live in `src/components/`. HTTP actions are Next.js route handlers under `src/app/api/`, and `/api/inngest` uses `inngest/next`. The existing workflow and storage modules stay in `src/`.
+
 ## Run locally
 
 Requires Node 24+ and pnpm 9.
@@ -72,7 +76,7 @@ No keys are needed locally. The Dev Server executes the experiment and score ope
 
 ## Deployment
 
-The public app uses Vercel's Express runtime, Inngest Cloud, and a **private Vercel Blob** store. SQLite is only used in memory to apply existing transactional rules to a meeting snapshot. Private Blob is the durable source of truth on Vercel; no production state depends on a local disk or warm function instance.
+The app targets Vercel’s Next.js runtime, Inngest Cloud, and a **private Vercel Blob** store. SQLite is only used in memory to apply existing transactional rules to a meeting snapshot. Private Blob is the durable source of truth on Vercel; no production state depends on a local disk or warm function instance.
 
 Each meeting is a separate private JSON snapshot. Conditional Blob writes use the previous ETag, retrying conflicts so simultaneous dad submissions cannot overwrite each other. Reads bypass the CDN and use identity encoding to preserve the strong ETag. The object store's token never reaches the browser.
 
@@ -84,7 +88,14 @@ INNGEST_SIGNING_KEY=your-production-signing-key
 BLOB_READ_WRITE_TOKEN=provided-by-the-connected-private-blob-store
 ```
 
-Never set `INNGEST_DEV` in production. Deploy, then sync the production URL `https://council-of-suburban-dads.vercel.app/api/inngest` in Inngest Cloud. The app exports its Express server for Vercel; it opens a local listener only outside Vercel. To run against Cloud locally, load `.env.local` and use `pnpm start`; Cloud still needs a publicly reachable serve endpoint, so use the deployed app for the full production path.
+Never set `INNGEST_DEV` in production. Deploy, then sync the production URL `https://council-of-suburban-dads.vercel.app/api/inngest` in Inngest Cloud. Vercel builds the app with `pnpm build` and serves its Next.js pages and API routes. To run a production build locally:
+
+```sh
+pnpm build
+pnpm start
+```
+
+`pnpm start` serves http://localhost:3210 (override with `PORT`). Next.js loads `.env.local` automatically. For a local production build backed by the Dev Server, set `INNGEST_DEV=1` and keep that server running. When using Inngest Cloud, the serve endpoint must be publicly reachable.
 
 Actions and outgoing events are committed together. HTTP handlers await event delivery before responding. Stable event IDs deduplicate retries. Reading a meeting retries any pending outbox items, so reopening a saved link recovers a previously unreachable event service. The demo does not run a background outbox daemon on serverless hosts.
 
@@ -101,9 +112,9 @@ COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke
 COUNCIL_ORIGIN=https://council-of-suburban-dads.vercel.app pnpm smoke:frontend
 ```
 
-`check` runs TypeScript and state-boundary tests for punchline privacy, cancellation isolation, idempotency, first-reaction scoring, early cues, outbox persistence, agenda revisions, snapshot restoration, and duplicate audit batches.
+`check` generates Next.js route types and runs TypeScript and state-boundary tests for punchline privacy, cancellation isolation, idempotency, first-reaction scoring, early cues, outbox persistence, agenda revisions, snapshot restoration, and duplicate audit batches.
 
-`smoke:frontend` checks production cache headers, conditional requests using the old bundled timestamp, matching homepage/direct HTML, and every HTML control referenced by the script. Both Express and Vercel send `no-store` for the unversioned frontend. Express also disables `Last-Modified`, since bundled files can share the same synthetic timestamp across deployments.
+`smoke:frontend` checks the server-rendered council controls, all twelve primitive descriptions, uncached HTML and API responses, conditional requests using the old bundled timestamp, the `/index.html` redirect, and the Next.js JavaScript/CSS assets. HTML and API responses use `no-store`; Next.js manages caching for its versioned static bundles.
 
 `smoke` exercises real HTTP → Inngest → persisted state → HTTP flows: three independent submissions, either Bobby variant, durable cue and reveal, attributed score receipt, batching, cancellation isolation, debounced revisions, and fail-fast rejection. It creates demo meetings in the target environment. Queue load can increase its runtime.
 

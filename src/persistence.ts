@@ -1,4 +1,4 @@
-import { CouncilStore, type Snapshot } from "./store.js";
+import { CouncilStore, type Snapshot } from "./store";
 
 type Method = Exclude<keyof CouncilStore, "db" | "close" | "snapshot" | "restore" | "recoverLocalEngine">;
 export type AsyncCouncilStore = {

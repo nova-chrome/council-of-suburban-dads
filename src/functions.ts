@@ -1,7 +1,7 @@
 import { experiment, NonRetriableError } from "inngest";
-import { activityRecorded, dadRequested, dadSubmitted, punchlineCued, sessionCancelled, sessionRequested, verdictRated, verdictRequested } from "./events.js";
-import { dadIds, scriptedVerdict, topicJokes, topics, type Topic } from "./fixtures.js";
-import { inngest, store } from "./runtime.js";
+import { activityRecorded, dadRequested, dadSubmitted, punchlineCued, sessionCancelled, sessionRequested, verdictRated, verdictRequested } from "./events";
+import { dadIds, scriptedVerdict, topicJokes, topics, type Topic } from "./fixtures";
+import { inngest, store } from "./runtime";
 
 const cueTimeout = Math.max(1000, Number(process.env.COUNCIL_CUE_TIMEOUT_MS) || 600_000);
 const cancellation = [{ event: sessionCancelled, match: "data.requestId" }];

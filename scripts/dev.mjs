@@ -33,7 +33,7 @@ function launch(command, args, env = {}, cwd = process.cwd()) {
   return child;
 }
 
-async function waitFor(url, ms = 60_000) {
+async function waitFor(url, ms = 120_000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (stopping) throw new Error("Startup stopped.");
@@ -62,7 +62,7 @@ try {
     await waitFor(`${devUrl}/dev`, 2000);
     console.log(`Reusing the Inngest Dev Server on ${devPort}; it will stay running when this app stops.`);
   }
-  launch("./node_modules/.bin/tsx", ["watch", "src/server.ts"], { INNGEST_DEV: devUrl, INNGEST_DEVSERVER_URL: devUrl, PORT: String(port), COUNCIL_DEV_ENGINE_ID: reuseDev ? "" : randomUUID() });
+  launch(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(port)], { INNGEST_DEV: devUrl, INNGEST_DEVSERVER_URL: devUrl, PORT: String(port), COUNCIL_DEV_ENGINE_ID: reuseDev ? "" : randomUUID() });
   await waitFor(`${appUrl}/api/health`);
   if (!reuseDev) {
     const stateDir = resolve(".data", `inngest-${devPort}`);
